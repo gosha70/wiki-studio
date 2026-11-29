@@ -187,10 +187,12 @@ class TestForRootSimilarPagesSwitch(unittest.TestCase):
                 self.assertIs(WikiPaths.for_root(Path("/proj")).similar_pages, expected)
 
     def test_an_invalid_value_raises_naming_the_variable(self) -> None:
-        with mock.patch.dict(os.environ, {ENV_SIMILAR_PAGES: "bogus"}), self.assertRaises(ValueError) as caught:
-            WikiPaths.for_root(Path("/proj"))
-        self.assertIn(ENV_SIMILAR_PAGES, str(caught.exception))
-        self.assertIn(repr("bogus"), str(caught.exception))
+        for value in ("bogus", "   "):  # a value of only spaces is not empty: it raises too
+            with self.subTest(value=value):
+                with mock.patch.dict(os.environ, {ENV_SIMILAR_PAGES: value}), self.assertRaises(ValueError) as caught:
+                    WikiPaths.for_root(Path("/proj"))
+                self.assertIn(ENV_SIMILAR_PAGES, str(caught.exception))
+                self.assertIn(repr(value), str(caught.exception))
 
     def test_an_explicit_value_wins_and_the_variable_is_not_read(self) -> None:
         with mock.patch.dict(os.environ, {ENV_SIMILAR_PAGES: "bogus"}):
