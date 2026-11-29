@@ -22,6 +22,25 @@ uses [Semantic Versioning](https://semver.org/).
   where something lives shares few words with the page it replaces and is
   likely missed.
 
+### Changed
+
+- `WikiPaths.for_root` reads `WIKI_STUDIO_SIMILAR_PAGES` when no
+  `similar_pages` value is passed, as `WikiPaths.resolve` does, and takes an
+  optional `env` mapping (default `os.environ`). An explicit value wins, and
+  the variable is then not read. A value other than `on` or `off` raises
+  `ValueError` in library calls and exits 1 on the CLI.
+
+### Upgrade notes
+
+- **Library callers of `WikiPaths.for_root`, memkernel included:**
+  `for_root` read no environment variable in any release so far. It now
+  reads `WIKI_STUDIO_SIMILAR_PAGES`, so a mistyped value (such as `of`) or a
+  value of only spaces raises `ValueError` in every `for_root` call that
+  passes no `similar_pages`: memkernel's lint, info, findings, review-state
+  and export calls included. Remedy: check the variable in the environments
+  that run your library calls, or pass `similar_pages=True`/`False` (or
+  `env=`) to keep the environment out of it.
+
 ## [0.11.0]
 
 A feature release: `findings` checks a page's cited sources against git,
