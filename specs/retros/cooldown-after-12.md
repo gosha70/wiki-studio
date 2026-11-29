@@ -34,10 +34,7 @@ pages with 8 true pairs:
   memkernel's bridge functions (lint, findings, review state, the manifest
   read, one export) with the variable unset, `off` and mistyped: `off`
   turned the hint off in the export, and a typo made each call fail naming
-  the variable, with nothing written. (An earlier review message on PR #159,
-  pasted into the build session, also reported memkernel's wiki tests, 292
-  in all, passing unset and `off`; the reviewer has since described the
-  check as the bridge-function run above.)
+  the variable, with nothing written.
 
 PRs in the cycle:
 
