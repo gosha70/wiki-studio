@@ -21,17 +21,23 @@ development stage. Build PR #159 (merge `08d6314`) ships only the switch fix.
 
 **Measurement** (`eval/duplicate_audit/report.md`), on cycle 10's 299 frozen
 pages with 8 true pairs:
-- Mutual top-1 flagged 51 pages: 4 true, 47 false.
-- Mutual top-3 flagged 169: 5 true, 164 false.
-- Mutual top-5 flagged 284: 6 true, 278 false.
+- Mutual top-1 flagged 51 pairs: 4 true, 47 false.
+- Mutual top-3 flagged 169 pairs: 5 true, 164 false.
+- Mutual top-5 flagged 284 pairs: 6 true, 278 false.
 - Verdict: development stage stop (trigger 0). No held-out set, no new kind.
   Issue 121 stays open. The external reviewer reproduced the result on their own.
 
 **Shipped to main** (CHANGELOG `[Unreleased]`):
 - `WikiPaths.for_root` now reads `WIKI_STUDIO_SIMILAR_PAGES`. A bad value
   raises in library calls. The docs say so, memkernel included.
-- The reviewer ran memkernel main's 292 wiki tests against it: all pass with
-  the variable unset and set to `off`; with a typo they refuse cleanly.
+- The external review of PR #159 checked it against memkernel main. It ran
+  memkernel's bridge functions (lint, findings, review state, the manifest
+  read, one export) with the variable unset, `off` and mistyped: `off`
+  turned the hint off in the export, and a typo made each call fail naming
+  the variable, with nothing written. (An earlier review message on PR #159,
+  pasted into the build session, also reported memkernel's wiki tests, 292
+  in all, passing unset and `off`; the reviewer has since described the
+  check as the bridge-function run above.)
 
 PRs in the cycle:
 
@@ -97,7 +103,7 @@ No shaped pitches. Open issues:
 - Issue 142: ADR-0002, register memkernel's three keys.
 - Issue 150: test the governed gate against current memkernel, draft issue 75's status texts.
 - Issue 154: generate and lint Harness² skill and tool-guidance pages.
-- Issue 75: memkernel PR #166 holds its work; wiki-studio posted a review.
+- Issue 75: memkernel PR #166 merged on 2026-11-26 (the lc-correct task set and the governed-composition arm; no calibration or measured run). Left: the calibration image must run the governed arms (wiki-studio's review of #166 found its venv lacks the wiki-studio library and its CLI is 0.4.1), then a calibrated, preregistered measured run whose published report is what issue 75 waits for.
 
 ### Next-bet recommendation
 
@@ -117,7 +123,7 @@ before the betting table.
 - [ ] The hill chart is set by hand for pitches under `specs/pitches/`. Mitigated this cycle: a chart in the spec folder let the driver move it; the pitch chart was still copied by hand.
 - [ ] File the code-copilot-team issue about `--resume` and `--start-phase` (drafted; waits for the owner).
 - [ ] The driver cannot open a PR that closes nothing.
-- [ ] Issue 75: memkernel PR #166 holds the work; wiki-studio posted a review.
+- [ ] Issue 75: memkernel PR #166 merged on 2026-11-26; left: the image fix for the governed arms, then the calibrated, preregistered measured run and its published report.
 - [ ] Stale memkernel CI pin: `ci.yml` `MK_VERSION` is still 0.6.0.
 - [ ] Optional follow-up: code-copilot-team's own copy of the persona (not checked from here).
 - [ ] The hill chart has no cut status.
