@@ -103,11 +103,14 @@ for violation in result.violations:
 
 `WikiPaths.for_root` now reads `WIKI_STUDIO_SIMILAR_PAGES` when it is given
 no `similar_pages` value, as `WikiPaths.resolve` and the CLI do: unset or
-empty is on, `on` or `off` in any case. A mistyped value (`WIKI_STUDIO_SIMILAR_PAGES=of`)
+empty (`""`) is on, `on` or `off` in any case and surrounding spaces; a value
+of only spaces is not empty and raises. A mistyped value (`WIKI_STUDIO_SIMILAR_PAGES=of`)
 raises `ValueError` in every call that builds paths this way, memkernel's
 lint, info, findings and export calls included. To keep the environment out
 of it, pass the switch explicitly, `WikiPaths.for_root(root, similar_pages=True)`,
-or pass `env={}` (or your own mapping) instead of `os.environ`.
+or pass `env={}` (or your own mapping) instead of `os.environ`. `env={}`
+means the variable is unset, so the list is on; pass `similar_pages=False`
+to turn it off in code.
 
 ### Through the promote gate (memkernel ≥ 0.5, wiki-studio ≥ 0.2)
 

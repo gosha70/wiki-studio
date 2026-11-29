@@ -155,10 +155,11 @@ def path_inside_dir(path: Path, directory: Path) -> bool:
 
 
 def _read_switch(environ: Mapping[str, str], name: str) -> bool:
-    """The on/off switch ``name`` in ``environ``: unset or empty is on, else ``on`` or ``off`` in any case.
+    """The on/off switch ``name`` in ``environ``: unset or empty (``""``) is on, else ``on`` or ``off`` in any case.
 
     The value is stripped before it is compared; any other value raises
-    ``ValueError`` naming the variable and the value.
+    ``ValueError`` naming the variable and the value. A value of only spaces is
+    not empty: it strips to ``""``, which is neither, so it raises.
     """
     value = environ.get(name, "")
     choice = value.strip().lower()

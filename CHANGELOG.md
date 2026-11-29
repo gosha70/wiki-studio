@@ -33,6 +33,16 @@ uses [Semantic Versioning](https://semver.org/).
   as it already exits 1 on the CLI; pass `similar_pages=` explicitly to keep
   the environment out of it.
 
+### Upgrade notes
+
+- **Library callers of `WikiPaths.for_root`, memkernel included:** a
+  `WIKI_STUDIO_SIMILAR_PAGES` value other than `on` or `off` (a typo such as
+  `of`, or a value of only spaces) now raises `ValueError` in every
+  `for_root` call that passes no `similar_pages`, where it was ignored
+  before. Check the variable in the environments that run your library
+  calls, or pass `similar_pages=True`/`False` (or `env=`) to keep the
+  environment out of it.
+
 ## [0.11.0]
 
 A feature release: `findings` checks a page's cited sources against git,
