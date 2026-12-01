@@ -117,6 +117,49 @@ class TestCorrects(ApprovalCase):
         self.assertEqual((self.wiki / rel).read_text(encoding="utf-8"), text)
 
 
+MEMKERNEL_KEYS = (
+    "memkernel_ref: mem-0001\n"
+    "memkernel_sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\n"
+    "memkernel_hash_scheme: sha256-canonical-v1\n"
+)
+
+
+class TestMemkernelKeys(ApprovalCase):
+    """ADR-0002 (issue 142): memkernel's export keys are kept byte for byte through ``propose`` and ``promote``."""
+
+    def test_propose_and_promote_preserve_the_page_byte_for_byte(self) -> None:
+        rel = "decisions/exported.md"
+        text = page_text("exported", status="draft", extra=MEMKERNEL_KEYS)
+        edits = [
+            PageEdit(rel, "create", text, "why"),
+            PageEdit("index.md", "append-index", f"- [Exported]({rel})", "why"),
+        ]
+        proposal = api.propose(edits, self.paths, name="memkernel-keys")
+        self.assertEqual((proposal / "preview" / rel).read_text(encoding="utf-8"), text)
+        api.promote(proposal, self.paths)
+        self.assertEqual((self.wiki / rel).read_text(encoding="utf-8"), text)
+        self.assertEqual(api.lint(self.paths).violations, ())
+
+    def test_page_id_assignment_leaves_the_keys_as_written(self) -> None:
+        rel = "decisions/exported.md"
+        edits = [
+            PageEdit(rel, "create", page_text("exported", status="draft", extra=MEMKERNEL_KEYS), "why"),
+            PageEdit("index.md", "append-index", f"- [Exported]({rel})", "why"),
+        ]
+        api.promote(api.propose(edits, self.paths, name="memkernel-keys", assign_page_ids=True), self.paths)
+        lines = (self.wiki / rel).read_text(encoding="utf-8").splitlines()
+        self.assertTrue(any(line.startswith("page_id: pg-") for line in lines), "the page gained a page_id")
+        for expected in MEMKERNEL_KEYS.splitlines():
+            with self.subTest(expected):
+                self.assertEqual(lines.count(expected), 1, "each memkernel line is kept byte for byte")
+
+    def test_an_update_keeps_the_lines_as_written(self) -> None:
+        rel = self.create("deploy-window")
+        text = api.read_page(rel, self.paths).text.replace("status: stable\n", f"status: stable\n{MEMKERNEL_KEYS}")
+        self.update(rel, text)
+        self.assertEqual((self.wiki / rel).read_text(encoding="utf-8"), text)
+
+
 class TestAdrMatchesTheBuild(ApprovalCase):
     def test_adr_0002_records_superseded_by_and_corrects_as_built(self) -> None:
         adr = " ".join(ADR.read_text(encoding="utf-8").split())
@@ -131,6 +174,11 @@ class TestAdrMatchesTheBuild(ApprovalCase):
             "wiki-studio preserves it byte for byte through `propose` and `promote` and does not interpret it.",
             "**The value syntax is not final.**",
             f"from `schema.version` 1 to {SCHEMA_VERSION}",
+            "### `memkernel_ref`, `memkernel_sha256` and `memkernel_hash_scheme` (memkernel-owned)",
+            "They are **memkernel-owned and memkernel-interpreted**, as `corrects` is. "
+            "wiki-studio keeps each byte for byte through `propose` and `promote` and does not interpret it.",
+            "only memkernel's exporter writes them",
+            "This amendment does not bump `schema.version`",
         ):
             with self.subTest(needle):
                 self.assertIn(needle, adr)

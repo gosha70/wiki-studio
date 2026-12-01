@@ -4,6 +4,8 @@
 - Date: 2026-10-26
 - Issue: [#38](https://github.com/gosha70/wiki-studio/issues/38) (Release B), memkernel [#48](https://github.com/gosha70/memkernel/issues/48)
 - Feature: `specs/wiki-studio-0-7-0/` (FR-014..FR-016, FR-019, FR-029, FR-033..FR-036)
+- Amended: 2026-12-01, [#142](https://github.com/gosha70/wiki-studio/issues/142): `memkernel_ref`,
+  `memkernel_sha256` and `memkernel_hash_scheme` registered as memkernel-owned keys
 
 ## Context
 
@@ -20,6 +22,8 @@ memkernel's own correction key. 0.6.0's schema has none of these.
 ## Decision
 
 Four optional frontmatter keys are registered and four keys are reserved.
+The 2026-12-01 amendment registers three more memkernel-owned keys
+(`memkernel_ref`, `memkernel_sha256`, `memkernel_hash_scheme`, below).
 No required key, page type or directory changes, and every existing page
 stays valid. The packaged schema moves from `schema.version` 1 to 2
 (`SCHEMA_VERSION` in `wiki_studio.schema`); a root manifest written by 0.7.0
@@ -103,6 +107,49 @@ corrects: mem-ref-1, mem-ref-2
   restricted reference-token grammar that excludes commas and ambiguous
   quoting, and this ADR records it. Until then wiki-studio checks nothing
   beyond the single-line scalar form every frontmatter key already has.
+
+### `memkernel_ref`, `memkernel_sha256` and `memkernel_hash_scheme` (memkernel-owned)
+
+```yaml
+memkernel_ref: mem-0001
+memkernel_sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+memkernel_hash_scheme: sha256-canonical-v1
+```
+
+Registered on 2026-12-01 ([#142](https://github.com/gosha70/wiki-studio/issues/142)).
+
+- memkernel's `WikiExporter` writes them on every draft page it exports:
+  `memkernel_ref` names the memory the page came from, `memkernel_sha256`
+  is that memory's content hash, and `memkernel_hash_scheme` names the
+  scheme that made the hash. memkernel's governed import reads all three
+  to link the page's memory to its source memory, so a dropped or rewritten
+  key would silently break that link.
+- They are **memkernel-owned and memkernel-interpreted**, as `corrects` is.
+  wiki-studio keeps each byte for byte through `propose` and `promote` and
+  does not interpret it. Each is one single-line scalar, and wiki-studio
+  checks nothing beyond the single-line scalar form every frontmatter key
+  already has.
+- **Ownership.** The names and their meaning belong to memkernel, and only
+  memkernel's exporter writes them. wiki-studio preserves them and never
+  generates, fills in or rewrites them; a curator or agent does not author
+  them.
+- The value forms, as memkernel writes them (memkernel's
+  `src/memkernel/wiki/sync.py`, `_page_for`, source inspected at memkernel
+  commit `802a9c0` on 2026-12-01), are memkernel's to define and are
+  recorded here for readers only: `memkernel_ref` is a memkernel ref_id;
+  `memkernel_sha256` is 64 lowercase hex digits, written since memkernel
+  0.7.0; `memkernel_hash_scheme` is `sha256-raw` or `sha256-canonical-v1`.
+  `memkernel_hash_scheme` was introduced by memkernel's unreleased
+  `memkernel-0-17` feature work (commit `2c4b272`, memkernel PR #153);
+  released versions through memkernel 0.9.0 omit it, and memkernel reads a
+  page without it as `sha256-raw`.
+- **No `schema.version` bump.** This amendment does not bump
+  `schema.version`: these optional memkernel-owned fields were already
+  accepted and preserved as ordinary single-line frontmatter; the amendment
+  registers their ownership and preservation contract but adds no
+  wiki-studio interpretation or validation. It adds no required key, changes
+  no page's eligibility, changes no parsing and makes no manifest
+  incompatible.
 
 ### Review state and memkernel's tiers
 
