@@ -29,6 +29,11 @@ uses [Semantic Versioning](https://semver.org/).
   optional `env` mapping (default `os.environ`). An explicit value wins, and
   the variable is then not read. A value other than `on` or `off` raises
   `ValueError` in library calls and exits 1 on the CLI.
+- ADR-0002 registers `memkernel_ref`, `memkernel_sha256` and
+  `memkernel_hash_scheme` as memkernel-owned keys (issue 142), as `corrects`
+  is: wiki-studio keeps each byte for byte through `propose` and `promote`
+  and does not interpret it. Behaviour is unchanged (the keys were already
+  kept), and tests now hold it; `schema.version` stays 2.
 
 ### Upgrade notes
 

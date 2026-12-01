@@ -202,6 +202,11 @@ writes on failure. A bridge therefore needs no rollback of its own:
   does not interpret it. The comma-separated single line is the starting
   proposal; the syntax becomes final when memkernel defines its reference
   grammar and ADR-0002 records it.
+- **`memkernel_ref`, `memkernel_sha256` and `memkernel_hash_scheme` are
+  memkernel's keys too.** ADR-0002 registers them as memkernel-owned:
+  wiki-studio keeps each byte for byte through `propose` and `promote` and
+  does not interpret it, so the governed import can link a page's memory to
+  the memory it was exported from.
 - **Page ids are opt-in for the bridge.** `api.propose` adds a `page_id` to
   creates only with `assign_page_ids=True`; by default (`False`) it writes
   the caller's bytes unchanged.

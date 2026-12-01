@@ -42,6 +42,10 @@ Each is one single-line `key: value` scalar
   superseded.
 - `corrects: <memkernel refs>` — memkernel's key, kept byte for byte and
   not interpreted here; its value syntax is not final.
+- `memkernel_ref`, `memkernel_sha256`, `memkernel_hash_scheme` —
+  memkernel-owned provenance fields written by the memkernel exporter.
+  wiki-studio preserves them byte for byte and does not interpret or
+  generate them; never author, add or change them yourself.
 
 `approved`, `approved_by`, `approval` and `review_state` are reserved
 for the approval record; never write them in frontmatter. Approval is recorded by
