@@ -140,7 +140,10 @@ Registered on 2026-12-01 ([#142](https://github.com/gosha70/wiki-studio/issues/1
   `memkernel_sha256` is 64 lowercase hex digits, written since memkernel
   0.7.0; `memkernel_hash_scheme` is `sha256-raw` or `sha256-canonical-v1`.
   `memkernel_hash_scheme` was introduced by memkernel's unreleased
-  `memkernel-0-17` feature work (commit `2c4b272`, memkernel PR #153);
+  `memkernel-0-17` feature work (issue
+  [gosha70/memkernel#153](https://github.com/gosha70/memkernel/issues/153),
+  commit `2c4b272`, merged through PR
+  [gosha70/memkernel#163](https://github.com/gosha70/memkernel/pull/163));
   released versions through memkernel 0.9.0 omit it, and memkernel reads a
   page without it as `sha256-raw`.
 - **No `schema.version` bump.** This amendment does not bump
