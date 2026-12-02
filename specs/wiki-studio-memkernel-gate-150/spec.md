@@ -2,7 +2,7 @@
 spec_mode: full
 feature_id: wiki-studio-memkernel-gate-150
 risk_category: integration
-status: draft
+status: approved
 date: 2026-12-01
 ---
 
@@ -10,18 +10,18 @@ date: 2026-12-01
 
 Origin: wiki-studio issue 150 (filed by the owner, 2026-11-26), the
 wiki-studio side of issue 75. The origin block is in `plan.md`'s frontmatter.
-The owner's decisions D1-D5 were asked and answered in the planning session
-of 2026-12-01 (D4 revised the same day after a plan review) and are recorded
-below; the departures from the issue text are listed under "Departures from
-the issue".
+Rescoped to the issue on 2026-12-01: a review found the first bundle departed
+from the issue in five places, the origin breaker fired, and the owner chose
+"A) rescope the working spec to match the origin". This bundle follows the
+issue's text; the choices the issue leaves open are recorded under
+"Decisions".
 
 ## Why
 
 Issue 75 says the governed loop "is executable today and needs no new code".
 That is tested only against memkernel 0.6.0: `ci.yml` pins `MK_VERSION`
-`0.6.0` in `memkernel-compat`, `memkernel-loop` and `quickstart-memkernel`,
-and `examples/correction-loop/record.py` downloads 0.6.0. memkernel's
-measurement for issue 75 (memkernel spec
+`0.6.0` in `memkernel-compat`, `memkernel-loop` and `quickstart-memkernel`.
+memkernel's measurement for issue 75 (memkernel spec
 `memkernel-0-16-lifecycle-corrections`, D4) uses withdrawal, which needs
 memkernel 0.7 or newer. PyPI's newest memkernel is 0.9.0 (2026-11-16).
 
@@ -39,89 +39,86 @@ built wheel and `memkernel==0.9.0` from PyPI in a fresh virtual environment
   no longer returns the page's memory; `get(ref_id)` still returns it with
   `withdrawn_reason: deprecated`. The memory first retained (the export's
   source) stays live: withdrawal takes out the page's memory only.
+- With memkernel 0.9.0 the integration tests write memkernel's wiki sync
+  ledger to `.memkernel/state/wiki-sync/wiki-studio-compat-*` under the
+  current working directory, outside the test's temporary root (observed as
+  untracked folders in both scratch copies the tests ran in).
 - memkernel 0.9.0 requires `mcp>=2.3,<3`, the same range as
   `wiki-studio[mcp]`; the `memkernel` and `wiki-studio-mcp` console scripts
   install into one environment, and `memkernel --version` prints and exits.
-- wiki-studio 0.11.0 is not released: PyPI's newest is 0.10.0, there is no
-  tag, and `CHANGELOG.md`'s `[0.11.0]` heading has no date.
-  `docs/quickstart-memkernel.md` has shown `wiki-studio==0.11.0` since the
-  release-preparation commit `4b1d4fa` (2026-11-23); CI's dry run resolves
-  it only through `--find-links dist/`, so a reader copying it fails today.
+- `pyproject.toml` on main carries version 0.11.0, which is not on PyPI yet
+  (PyPI's newest is 0.10.0; no tag; `CHANGELOG.md`'s `[0.11.0]` heading has
+  no date). `docs/quickstart-memkernel.md` has shown `wiki-studio==0.11.0`
+  since the release-preparation commit `4b1d4fa` (2026-11-23); CI's dry run
+  resolves it only through `--find-links dist/`.
 - The quickstart's `.mcp.json` launches memkernel from
   `/Users/you/.local/bin/memkernel` and wiki-studio from
-  `/Users/you/.venvs/wiki-studio-mcp/bin/wiki-studio-mcp`, the second
-  environment the page creates for the MCP extra. No test reads those paths.
+  `/Users/you/.venvs/wiki-studio-mcp/bin/wiki-studio-mcp`. No test reads
+  those paths.
 - The gate has no delete action (`PageAction` is `create`, `update`,
-  `append-log`, `append-index`), so a page cannot be deleted through it.
+  `append-log`, `append-index`), so the issue's "deprecated or deleted" is
+  met by deprecation.
 - memkernel's spec amendment for its issue 167 (merged in memkernel
-  `abfeaaf`) already pins wiki-studio 0.10.0 by wheel sha256 for the governed
-  arms. CI tests main's wheel (0.11.0), not 0.10.0, so the measurement's
-  pinned pair, wiki-studio 0.10.0 with the memkernel it runs, is not a pair
-  wiki-studio CI tests. The real governed check inside memkernel's
-  measurement image is open as step 0 of gosha70/memkernel#168.
-- The last green main run with memkernel 0.6.0 is at `2cef8a7` (the merge of
-  PR #161): CI run 46740351277, jobs 142975483283 (compat), 142975483816
-  (loop), 142975484210 (`quickstart-memkernel`), 142975483840
-  (`demo-correction-loop`), 2026-12-01.
+  `abfeaaf`) pins wiki-studio 0.10.0 by wheel sha256 for the governed arms.
+  CI tests main's wheel, not 0.10.0, so the measurement's pinned pair is not
+  a pair wiki-studio CI tests; the governed arms inside memkernel's
+  measurement image are open as step 0 of gosha70/memkernel#168.
+- memkernel's jobs are not required status checks on main (the required
+  checks are Lint & Format, Type Check, Tests 3.11-3.13, Security Scan,
+  Build Check, External review on record), so renaming them per version
+  blocks nothing.
 
-## Decisions (owner, 2026-12-01)
+## Decisions
 
-- **D1 — memkernel versions.** The `memkernel-compat` and `memkernel-loop`
-  jobs test memkernel **0.9.0 only**, pinned exactly; 0.6.0 is dropped from
-  them.
-- **D2 — compatibility rows.** Rows name a **main commit** (wiki-studio
-  "main at `<sha>`, unreleased 0.11.0"), not a release: one with memkernel
-  0.6.0 citing the run above, one with memkernel 0.9.0 citing the first
-  green main run after the build merges (a follow-up PR).
-- **D3 — the pin request in issue 75's status comment.** It is replaced by an
-  acknowledgement: memkernel pins wiki-studio 0.10.0 by wheel sha256, with
-  the caveat that this pair is not one wiki-studio CI tests.
-- **D4 — the quickstart (revised).** `docs/quickstart-memkernel.md` and the
-  `quickstart-memkernel` job **stay on memkernel 0.6.0 in this change and
-  move together in the 0.11.0 release PR**, when `wiki-studio==0.11.0`
+The issue leaves three choices open. D1 is the owner's answer (2026-12-01);
+D2 and D3 apply the issue's own conditions ("only if it is cheap", "for as
+long as the compatibility policy still supports it") under the rescope the
+owner chose.
+
+- **D1 — the quickstart (issue step 3).** `docs/quickstart-memkernel.md`
+  and the `quickstart-memkernel` job **stay on memkernel 0.6.0 in this change
+  and move together in the 0.11.0 release PR**, when `wiki-studio==0.11.0`
   installs from PyPI. Why: the page's install line pins wiki-studio 0.11.0,
   which no reader can install yet, and a one-environment line pinning it
   would publish a second command that fails outside CI. The move's
-  requirements are recorded below ("Deferred to the 0.11.0 release PR") so
-  the release PR carries them. (First answer, the same day: move now;
-  revised after the plan review found the unreleased pin and the
-  registration paths.)
-- **D5 — the correction-loop recorder.** `examples/correction-loop/record.py`
-  **moves to 0.9.0**, verified by one recorder run (FR-007). The committed
-  recorded run is not touched.
+  requirements are recorded under "Deferred to the 0.11.0 release PR".
+- **D2 — the legacy-adoption case ("only if it is cheap").** Not built: it
+  needs a store written by a 0.6-era import and then imported by 0.9.0, two
+  memkernel versions in one test run, which is not cheap.
+- **D3 — how long 0.6.0 stays.** No written compatibility policy exists, so
+  nothing retires 0.6.0; it stays in both jobs.
 
 ## User Scenarios
 
-### US1: The bridge and loop jobs test memkernel 0.9.0, with a withdrawal case (Priority: HIGH, core)
+### US1: compat and loop test memkernel 0.9.0 as well as 0.6.0, with a withdrawal case (Priority: HIGH, core)
 
 A maintainer reading CI sees the compat and loop cases run against memkernel
-0.9.0, including a case where an approved page deprecated through the gate
-withdraws its memory on the next governed import.
+0.6.0 and 0.9.0, each pinned exactly, including a case where an approved
+page deprecated through the gate withdraws its memory on the next governed
+import.
 
-### US2: The correction-loop recorder uses memkernel 0.9.0 (Priority: MEDIUM)
-
-The `demo-correction-loop` job and the owner's recorder install memkernel
-0.9.0, checked against PyPI's digest; the committed 0.6.0 run stays as
-recorded.
-
-### US3: Issue 75's texts, drafted for the owner (Priority: HIGH, core)
+### US2: Issue 75's texts, drafted for the owner (Priority: HIGH, core)
 
 The owner posts a status comment on issue 75 and replaces its "When this can
 close" section from two committed files; the build posts nothing. A reader of
 the comment cannot mistake green wiki-studio CI for measurement readiness.
 
-### US4: Compatibility rows for main (Priority: HIGH, core; after merge)
+### US3: Compatibility rows for 0.11.0 (Priority: HIGH, core; after merge)
 
-`docs/compatibility.md` lists main with memkernel 0.6.0 and with memkernel
-0.9.0, each citing a green main run and its job ids.
+`docs/compatibility.md` lists wiki-studio 0.11.0 with memkernel 0.6.0 and
+with memkernel 0.9.0, each citing a green CI run and its job ids.
 
 ## Requirements
 
-### US1 — compat and loop on 0.9.0 (D1)
+### US1 — compat and loop on 0.6.0 and 0.9.0
 
-- **FR-001** `ci.yml` `memkernel-compat` and `memkernel-loop` set
-  `MK_VERSION: "0.9.0"`; their comments name 0.9.0 (PyPI, tag `v0.9.0`,
-  2026-11-16) and no longer describe 0.6.0 as the pin.
+- **FR-001** `ci.yml` `memkernel-compat` and `memkernel-loop` each run once
+  per memkernel version through a `strategy.matrix` of exact versions
+  `["0.6.0", "0.9.0"]` (`fail-fast: false`), installing
+  `memkernel==${{ matrix.mk_version }}`; each job's `name` includes the
+  version, so every leg has its own check name and job id. The comments name
+  both versions (0.9.0: PyPI, tag `v0.9.0`, 2026-11-16) and say 0.6.0 stays
+  while no compatibility policy retires it (D3).
 - **FR-002** `tests/integration/test_release_b_loop.py` gains one case,
   `TestWithdrawal`: retain, export, make stable, approve, governed import
   (the page's memory is imported); a guarded update to `status: deprecated`
@@ -134,60 +131,63 @@ the comment cannot mistake green wiki-studio CI for measurement readiness.
   memory's `ref_id`, never by content, because the retained source memory
   stays live (Why, fourth fact).
 - **FR-003** The case is skipped when the installed memkernel is older than
-  0.7.0 (read with `importlib.metadata.version`), with a reason naming 0.7.0;
-  in CI (0.9.0) it runs and is never skipped. The module docstring names
-  memkernel 0.9.0 as the job's pin.
-- **FR-004** No legacy-adoption case (Departures, 4).
-- **FR-012** `_service` in `tests/integration/test_memkernel_clean_install.py`
+  0.7.0, with a reason naming 0.7.0. The version is read with
+  `importlib.metadata.version` and compared numerically by one module-level
+  helper (release components as integers, never strings), and the skip
+  applies to `TestWithdrawal` alone. The boundary is verified two ways:
+  - a unit test of the helper, outside the memkernel skip so it runs in the
+    default suite: `0.6.0` and `0.6.9` below, `0.7.0`, `0.9.0` and `0.10.0`
+    at or above (the last catches a string comparison);
+  - the CI legs: on the 0.6.0 leg of `memkernel-loop` the withdrawal case is
+    the only skipped case, with the 0.7.0 reason; on the 0.9.0 leg nothing
+    is skipped. The main session checks both locally before the build PR.
+  The module docstring says the cases are never skipped in the job except
+  the withdrawal case below memkernel 0.7.
+- **FR-004** `_service` in `tests/integration/test_memkernel_clean_install.py`
   passes `state_dir=str(root / ".memkernel" / "state")` when
   `MemKernelSettings` has that field (memkernel 0.7 and newer), so the wiki
-  sync ledger stays inside the test's temporary root. Without it, memkernel
-  0.9.0 writes `.memkernel/state/wiki-sync/wiki-studio-compat-*` under the
-  current working directory: observed on 2026-12-01 in both scratch copies
-  the integration tests ran in, as untracked folders.
+  sync ledger stays inside the test's temporary root (Why, fifth fact). On
+  0.6.0 nothing is passed.
 - **FR-005** The `quickstart-memkernel` job keeps `MK_VERSION: "0.6.0"`; its
-  comment says why (D4) and that the page and the job move together in the
+  comment says why (D1) and that the page and the job move together in the
   0.11.0 release PR.
 - **FR-006** README line 555 ("CI tests this release with memkernel 0.6.0")
-  says CI tests the bridge, the loop and the recorder with memkernel 0.9.0
-  and the composition quickstart with 0.6.0 until 0.11.0 is released.
-  `CHANGELOG.md` `[Unreleased]` → Changed records the CI and recorder move.
+  names both versions: the bridge and loop jobs test 0.6.0 and 0.9.0, the
+  composition quickstart 0.6.0. `CHANGELOG.md` `[Unreleased]` → Changed
+  records that CI tests the bridge and loop against memkernel 0.9.0 as well.
 
-### US2 — the recorder on 0.9.0 (D5)
+### US2 — issue 75's texts
 
-- **FR-007** `examples/correction-loop/record.py` `MK_VERSION = "0.9.0"` and
-  its docstring; `examples/correction-loop/README.md` and the
-  `demo-correction-loop` job comment name 0.9.0 for new runs.
-  `docs/demo-correction-loop.md` keeps describing the committed 0.6.0 run and
-  gains one sentence that new runs use 0.9.0. One recorder run,
-  `record.py --out <scratch dir>` from a clean clone at the build commit (as
-  the job runs it), completes with exit 0 in the main session before the
-  build PR; its output is not committed. If `demo.py` fails on 0.9.0, the
-  build stops and reports it (Constraints).
-
-### US3 — issue 75's texts (D3)
-
-- **FR-008** `eval/composition/issue-75-status-comment.md`, headed by an HTML
+- **FR-007** `eval/composition/issue-75-status-comment.md`, headed by an HTML
   comment saying it is not posted by the build, as
-  `eval/composition/issue-10-comment.md` is. Body:
-  memkernel's spec `memkernel-0-16-lifecycle-corrections` approved on
-  2026-11-19, adopting gosha70/memkernel#90's design with 12 chains (D7), a
-  `claude_md` arm unless the budget rules it out (D2), withdrawal in scope
-  (D4) and the scripted curator as the primary arm (D3), linked; issue 75's
-  dependency 6 met (memkernel 0.7.0 shipped 2026-11-04); the recorded
-  correction-loop run's path, noting that issue 75's design permalink
-  predates it; the acknowledgement of D3; the gate's tested memkernel
-  versions after this change (compat, loop and recorder on 0.9.0, the
-  quickstart on 0.6.0 until 0.11.0, the last all-0.6.0 run named); and where
-  the work stands, as gosha70/memkernel#168 records it. Every memkernel
-  reference is written `gosha70/memkernel#N` or as a full URL.
-- **FR-009** The status comment states, in its own paragraph, what green
-  wiki-studio CI does **not** show: it tests main's wheel with memkernel
-  0.9.0, not the measurement's pinned pair (wiki-studio 0.10.0 by wheel
-  sha256 with the memkernel the measurement runs), and not the governed arms
-  inside memkernel's measurement image, which is open as step 0 of
-  gosha70/memkernel#168. It says measurement readiness is decided there.
-- **FR-010** `eval/composition/issue-75-when-this-can-close.md`: the amended
+  `eval/composition/issue-10-comment.md` is. Body, the five points issue 150
+  lists:
+  1. memkernel's spec `memkernel-0-16-lifecycle-corrections` approved on
+     2026-11-19, adopting gosha70/memkernel#90's design with 12 chains (D7),
+     a `claude_md` arm unless the budget rules it out (D2), withdrawal in
+     scope (D4) and the scripted curator as the primary arm (D3), linked;
+  2. issue 75's dependency 6 ("memkernel 0.7 for withdrawal") satisfied:
+     memkernel 0.7.0 shipped on 2026-11-04;
+  3. the recorded correction-loop run committed at
+     `examples/correction-loop/runs/2026-11-04-wiki-studio-0.8.1-memkernel-0.6.0/`,
+     and that issue 75's design permalink predates that commit;
+  4. the request that memkernel's preregistration pin an exact wiki-studio
+     version, with the wheel's sha256, for the governed arm, as the 0.4.1 arm
+     pinned its files, noting that `memkernel[wiki]` accepts
+     `>=0.7.0,<1` and that memkernel's spec amendment (gosha70/memkernel#167)
+     already pins 0.10.0 by wheel sha256, so the request is to keep that pin
+     in the preregistration;
+  5. Part A's result: the memkernel versions the gate is tested against
+     (compat and loop on 0.6.0 and 0.9.0; the quickstart on 0.6.0 until the
+     0.11.0 release, with D1's reason).
+  Every memkernel reference is written `gosha70/memkernel#N` or as a full URL.
+- **FR-008** The status comment states, in its own paragraph, what green
+  wiki-studio CI does **not** show: it tests main's wheel, not the
+  measurement's pinned pair (wiki-studio 0.10.0 by wheel sha256 with the
+  memkernel the measurement runs), and not the governed arms inside
+  memkernel's measurement image, open as step 0 of gosha70/memkernel#168.
+  It says measurement readiness is decided there.
+- **FR-009** `eval/composition/issue-75-when-this-can-close.md`: the amended
   "When this can close" section. It keeps the existing condition and adds two
   requirements to the published report: the calibration result task by task
   (the negative control fails, the informed reference passes), and the
@@ -195,20 +195,17 @@ the comment cannot mistake green wiki-studio CI for measurement readiness.
   an approval record and an approved `review_state`, with the breach count
   reported). It cites `eval/composition/design.md` §2.1 and §3.4.
 
-### US4 — compatibility rows (D2; follow-up PR after merge)
+### US3 — compatibility rows (follow-up PR after merge)
 
-- **FR-011** `docs/compatibility.md` gains two rows in the existing format:
-  wiki-studio "main at `2cef8a7` (unreleased 0.11.0)" with memkernel 0.6.0,
-  citing run 46740351277 and its four memkernel job ids; and wiki-studio
-  "main at `<merge sha>` (unreleased 0.11.0)" with memkernel 0.9.0, citing
-  the first green main run after the build merges and its compat, loop and
-  `demo-correction-loop` job ids, and saying the composition quickstart in
-  that run is still on 0.6.0. Each row says the version is unreleased and
-  that it is replaced or restated when 0.11.0 is released. The paragraph on
-  `wiki-studio[mcp]` adds that memkernel 0.9.0, unlike 0.6.0, shares the
-  extra's `mcp` range.
+- **FR-010** `docs/compatibility.md` gains two rows in the existing row
+  format: wiki-studio 0.11.0 with memkernel 0.6.0, and wiki-studio 0.11.0
+  with memkernel 0.9.0. Both cite the first green main run after the build
+  merges, naming the merge commit, the run id and each row's own job ids
+  (its compat and loop legs; for 0.6.0 also `quickstart-memkernel` and
+  `demo-correction-loop`). Each row says 0.11.0 is the version main carries
+  and is not yet on PyPI.
 
-## Deferred to the 0.11.0 release PR (D4; not built here)
+## Deferred to the 0.11.0 release PR (D1; not built here)
 
 The release PR moves the quickstart page and its job to memkernel 0.9.0
 together, after `wiki-studio==0.11.0` is on PyPI, and meets these:
@@ -235,8 +232,9 @@ together, after `wiki-studio==0.11.0` is on PyPI, and meets these:
 - Nothing under `src/` changes. If memkernel 0.9.0 exposes a wiki-studio
   defect, the build stops and reports it; the fix is its own change with a
   regression test.
-- `docs/quickstart-memkernel.md` and
-  `tests/integration/test_quickstart_memkernel.py` do not change (D4).
+- `docs/quickstart-memkernel.md`, `tests/integration/test_quickstart_memkernel.py`,
+  `examples/correction-loop/` and `docs/demo-correction-loop.md` do not
+  change; the recorder and the `demo-correction-loop` job stay on 0.6.0.
 - No edit under `examples/correction-loop/runs/`, `docs/agent-arm/`,
   `eval/navigation/`, `conformance/runs/`, or to `eval/composition/design.md`,
   `successor-issue.md` or `issue-10-comment.md`.
@@ -244,50 +242,47 @@ together, after `wiki-studio==0.11.0` is on PyPI, and meets these:
   texts.
 - No version bump, no release, no tag, no dated CHANGELOG section.
 - No closing keyword before any issue reference except in the body of the
-  rows PR (US4), which closes issue 150; issue 75 stays open.
-- No new runtime dependency; no new CI job (the existing jobs change their
-  pin).
+  rows PR (US3), which closes issue 150; issue 75 stays open.
+- No new runtime dependency; no new CI job (two existing jobs gain a
+  version matrix).
 
 ## Key Entities
 
-- `MK_VERSION`: the exact memkernel release a CI job or the recorder installs.
-- A compatibility row: wiki-studio version or commit, memkernel version,
-  evidence, status with a named green CI run.
+- `matrix.mk_version` / `MK_VERSION`: the exact memkernel release a CI job
+  installs.
+- A compatibility row: wiki-studio version, memkernel version, evidence,
+  status with a named green CI run and job ids.
 - The withdrawal case: the page memory's `ref_id`, the import report's
   `withdrawn` entries, the memory's `withdrawn_reason`.
 
 ## Success Criteria
 
-- The build PR's CI is green with `memkernel-compat`, `memkernel-loop` and
-  `demo-correction-loop` on 0.9.0, the withdrawal case run and not skipped in
-  `memkernel-loop`, and `quickstart-memkernel` unchanged on 0.6.0.
+- The build PR's CI is green with four memkernel legs (compat and loop, each
+  on 0.6.0 and 0.9.0): the withdrawal case runs on the 0.9.0 loop leg and is
+  the only skipped case on the 0.6.0 loop leg; `quickstart-memkernel` and
+  `demo-correction-loop` unchanged on 0.6.0.
 - The full gate passes: ruff, ruff format, mypy, pytest with coverage at
   least 92 percent.
-- The two issue 75 files exist and the owner can post them unchanged; the
-  status comment's FR-009 paragraph is present.
-- After merge, the follow-up PR names both rows with green runs.
+- The two issue 75 files exist with the five points of FR-007 and the
+  paragraph of FR-008, and the owner can post them unchanged.
+- After merge, the follow-up PR names both 0.11.0 rows with a green run.
 
-## Departures from the issue
+## Mapping to the issue
 
-1. **0.6.0 dropped from compat and loop (D1).** The issue says to run the
-   jobs against the newest release "as well as 0.6.0" and to keep 0.6.0
-   while the policy supports it. No written policy exists; the owner chose
-   0.9.0 only. The last 0.6.0 run is recorded as a row (FR-011).
-2. **Rows for main, not 0.11.0 (D2).** 0.11.0 is not released; the rows name
-   main commits and say so.
-3. **No pin request (D3).** memkernel already pins wiki-studio by wheel
-   sha256; the comment acknowledges it.
-4. **Deprecated, not deleted; no legacy adoption.** The gate cannot delete a
-   page. A legacy-adoption case needs a store written by a 0.6-era import, so
-   two memkernel versions in one job; with D1 that is not cheap, so it is not
-   built.
-5. **The recorder moves too (D5).** The issue does not ask for it.
+| Issue 150 | Here |
+|---|---|
+| A1: compat and loop against the newest release as well as 0.6.0, pinned exactly; keep 0.6.0 while the policy supports it | FR-001, D3 |
+| A2: the withdrawal case, only against memkernel >= 0.7; legacy adoption only if cheap | FR-002, FR-003; D2 |
+| A3: decide and write down whether the quickstart moves; page and job together | D1, FR-005, R-1 to R-5 |
+| A4: rows for 0.11.0 with each tested memkernel version, citing green runs | FR-010 |
+| Constraints: nothing under `src/`; no frozen evidence; spec_mode chosen | Constraints; `plan.md` |
+| B1: the status comment's five points | FR-007, FR-008 |
+| B2: the amended closing section with its two requirements | FR-009 |
 
-Issue 150's step 3 ("decide, and write down why, whether
-quickstart-memkernel and docs/quickstart-memkernel.md move to the new pin")
-is answered by D4, written in this spec and in the job's comment (FR-005);
-it is a decision the issue asks for, not a departure.
+Not in the issue, each needed by A1's move to memkernel 0.9.0: FR-004 (the
+tests' sync ledger stays in their temporary root) and FR-006 (README and
+CHANGELOG stop saying CI tests 0.6.0 only).
 
 ### Open decisions
 
-None: D1-D5 were answered on 2026-12-01.
+None: D1-D3 were answered on 2026-12-01.
