@@ -552,7 +552,8 @@ owns curation (page types, citations, the propose, promote, lint and
 approve loop) and
 [memkernel's agent template](https://github.com/gosha70/memkernel/blob/v0.8.0/templates/claude-memory-instructions.md)
 owns memory; the template link points to instructions, not a compatibility
-claim: CI tests this release with memkernel 0.6.0
+claim: CI tests the bridge and the Release B loop with memkernel 0.6.0
+and 0.9.0, and the composition quickstart with 0.6.0
 ([`docs/compatibility.md`](docs/compatibility.md)). The schema is a published
 contract shared with memkernel's `WikiExporter` and `WikiImporter`; changing
 frontmatter keys, page types or directory names needs a decision record

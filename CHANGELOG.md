@@ -34,6 +34,13 @@ uses [Semantic Versioning](https://semver.org/).
   is: wiki-studio keeps each byte for byte through `propose` and `promote`
   and does not interpret it. Behaviour is unchanged (the keys were already
   kept), and tests now hold it; `schema.version` stays 2.
+- CI tests the memkernel bridge and the Release B loop against memkernel
+  0.9.0 as well as 0.6.0 (`memkernel-compat` and `memkernel-loop` run once
+  per version), with a new loop case: an approved page deprecated through
+  the gate withdraws its memory on the next governed import, while its
+  record stays readable. The case needs memkernel 0.7.0 or newer and is
+  skipped on 0.6.0. The composition quickstart stays on 0.6.0 until 0.11.0
+  is on PyPI, because its install line pins wiki-studio 0.11.0 (issue 150).
 
 ### Upgrade notes
 
