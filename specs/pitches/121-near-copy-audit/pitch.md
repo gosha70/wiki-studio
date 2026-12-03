@@ -4,7 +4,7 @@ title: "A near-copy audit in findings: flag two same-type pages already in the w
 appetite: 4w
 bet_status: shaped
 cycle: ""
-circuit_breaker: "A development stage comes first: after S1 is reviewed, the three candidates run once on cycle 10's frozen corpus, and unless one candidate finds at least 3 of its 5 redundant pairs with false pairs not above the pairs it finds (D3), the bet stops before S3 with the result recorded. Core is S1 (the protocol, reviewed by the owner before any score exists), S2 (the scorer and the development stage), S3 (the held-out set: extracted verbatim at pinned commits, labelled in two passes blind to every candidate, reviewed by the owner and frozen) and S4 (the measurement on the held-out set, binding, published whatever it shows as an evidence PR opened by hand). S5 (the near-copy kind and its switch) and S6 (ADR-0006 and the documents) are built only if the candidate selected from the development results clears the bar frozen in S1 on the held-out set. Cut order, first to last, each with its trigger: (0) after the development stage, if it says stop: S3-S6 are cut, the cycle ends early, issue 121 stays open; (1) end of week 1, if S3's extraction has not landed: the held-out base narrows to wiki-studio's own spec and pitch decisions, and memkernel's three directories are dropped; (2) middle of week 2, if the sweep pass has not started: it is dropped, the labels are the grouping pass alone, and the report says so; (3) end of week 2, if the freeze has not landed: the labels freeze as reviewed by then, and with fewer than 8 redundant pairs, or fewer than 2 that are not restatements, the verdict is not testable; (4) start of week 3, if the selected candidate does not clear the bar, the verdict is not testable, or S4 has not run: S5-S6 are cut, the cycle ends early, and issue 121 stays open with four measurements as its evidence; (5) middle of week 4, if S5 is not downhill or the frozen rule misses the 10 s time bound: S5-S6 are cut, and the kind becomes a follow-up bet that starts from the frozen winner. End of week 4: what has merged waits under [Unreleased]. Never, to save time: compute a score on the frozen corpus or the held-out set before S1's protocol is reviewed; run a candidate on the held-out set before its labels are frozen; run any candidate but the selected one on the held-out set, or choose the candidate from held-out results; change w, the text rule, a floor, the guard, the bar or the stop rule after a run, or count a second reading toward the verdict; make the scan faster with a rule that gives different pairs; edit the frozen files of eval/duplicates, eval/similar, eval/patterns or eval/duplicate_audit; let the kind block promote or approve, join lint --health, or change an exit code; put a model on any path from findings, approve or review_state; write from findings; bump findings_version; add a frontmatter key, a manifest key, a page type, an exit code, a runtime dependency or an MCP tool; ship the kind without ADR-0006; quote closing-keyword text anywhere; weaken or skip a test."
+circuit_breaker: "A development stage comes first: after S1 is reviewed, the three candidates run once on cycle 10's frozen corpus, and unless one candidate finds at least 3 of its 5 redundant pairs with false pairs not above the pairs it finds (D3), the bet stops before S3 with the result recorded. Core is S1 (the protocol, reviewed by the owner before any score exists), S2 (the scorer and the development stage), S3 (the held-out set: extracted verbatim at pinned commits, labelled in two passes before any candidate output exists for it (no candidate flag, result or score is seen until the labels freeze), reviewed by the owner and frozen) and S4 (the measurement on the held-out set, binding, published whatever it shows as an evidence PR opened by hand). S5 (the near-copy kind and its switch) and S6 (ADR-0006 and the documents) are built only if the candidate selected from the development results clears the bar frozen in S1 on the held-out set. Cut order, first to last, each with its trigger: (0) after the development stage, if it says stop: S3-S6 are cut, the cycle ends early, issue 121 stays open; (1) end of week 1, if S3's extraction has not landed: the held-out base narrows to wiki-studio's own spec and pitch decisions, and memkernel's three directories are dropped; (2) middle of week 2, if the sweep pass has not started: it is dropped, the labels are the grouping pass alone, and the report says so; (3) end of week 2, if the freeze has not landed: the labels freeze as reviewed by then, and with fewer than 8 redundant pairs, or fewer than 2 that are not restatements, the verdict is not testable; (4) start of week 3, if the selected candidate does not clear the bar, the verdict is not testable, or S4 has not run: S5-S6 are cut, the cycle ends early, and issue 121 stays open with four measurements as its evidence; (5) middle of week 4, if S5 is not downhill or the frozen rule misses the 10 s time bound: S5-S6 are cut, and the kind becomes a follow-up bet that starts from the frozen winner. End of week 4: what has merged waits under [Unreleased]. Never, to save time: compute a score on the frozen corpus or the held-out set before S1's protocol is reviewed; run a candidate on the held-out set before its labels are frozen; run any candidate but the selected one on the held-out set, or choose the candidate from held-out results; change w, the text rule, a floor, the guard, the bar or the stop rule after a run, or count a second reading toward the verdict; make the scan faster with a rule that gives different pairs; edit the frozen files of eval/duplicates, eval/similar, eval/patterns or eval/duplicate_audit; let the kind block promote or approve, join lint --health, or change an exit code; put a model on any path from findings, approve or review_state; write from findings; bump findings_version; add a frontmatter key, a manifest key, a page type, an exit code, a runtime dependency or an MCP tool; ship the kind without ADR-0006; quote closing-keyword text anywhere; weaken or skip a test."
 shaped_by: "pitch-shaper (Claude Code) for gosha70"
 shaped_date: 2026-12-03
 ---
@@ -30,9 +30,15 @@ every run, so a rule that is wrong more often than right teaches curators to
 ignore it.
 
 The owner's next attempt is narrower: report only **near-copies**, two pages
-whose full text overlaps heavily, and leave supersessions (a later ruling
-replacing an earlier one) out. No word-overlap rule caught a supersession in
-cycles 10 to 12.
+whose full text overlaps heavily. Supersessions (a later ruling replacing an
+earlier one) are not targeted and not scored as true. The evidence so far:
+cycle 10's after-the-fact rule found none of the 3 `supersedes` pairs
+(`eval/duplicates/report.md` 28-32); cycle 11's writing-time hint found the
+partner in 1 of its 3 `supersedes` tries (`eval/similar/report.md` 54-56); cycle
+12's after-the-fact mutual top-3 and top-5 each flagged 1 of the 3, among 164
+and 278 false pairs, and mutual top-1 none
+(`eval/duplicate_audit/results/development.json`). No after-the-fact rule has
+found supersessions at a usable false-alarm rate.
 
 ## Findings from the code and the evidence
 
@@ -225,7 +231,11 @@ at `main` after this pitch merges and before the spec bundle exists (cycle
 resolved with read-only git; nothing fetched, nothing written to another
 repository.
 
-**Labelling blind to every candidate, in two passes.** The hard part is
+**Labelling blind to every candidate's output, in two passes.** Blinded
+until the labels freeze: every candidate's flags, results and scores; no
+candidate runs on a held-out page before the freeze. Not blinded: the
+candidate rules themselves, which the owner decided (D1) and which S1
+publishes, and the owner, who reviews the labels. The hard part is
 choosing which pairs to read without the rule. Random same-type pairs cannot
 do it: cycle 10 had 5 near-copies among 44,551 pairs (report 28-32), so a
 random sample finds none. So, as the owner suggested:
@@ -390,7 +400,8 @@ weighed and refused); `schema/citation-rules.md` beside "When sources
 disagree"; `docs/knowledge-contract.md` (the kind, `near_copy_check`, the
 switch); the README environment table; `docs/patterns.md` (the three answers
 to a flag); what was measured, stated plainly (decision pages only,
-extracted, not curated; paraphrases and supersessions not caught);
+extracted, not curated; paraphrases likely missed; supersessions not
+targeted);
 `CHANGELOG.md` under `[Unreleased]`; CLAUDE.md's layout line. Every command
 a changed page shows gets its cheapest real check.
 
@@ -500,6 +511,7 @@ never-list is in the frontmatter.
 | Date | bet_status | Note |
 |------|------------|------|
 | 2026-12-03 | shaping | Drafted from issue 121 (open), its body's preferred shape (2026-11-19) and the owner's choice of 2026-12-03 (a near-copy audit by word shingles, near-copies only). Read at main 2f78a10: `findings.py`, `conflicts.py`, `paths.py`, `contract.py`, `wiki_state.py`, `nightly.py`, `docs/knowledge-contract.md`, ADR-0004, `eval/duplicates/` (report, README, corpus and labels structure), `eval/similar/report.md`, `eval/duplicate_audit/` (README, protocol, report, `audit.py`), the cycle 12 pitch, spec and cooldown. memkernel and code-copilot-team read with read-only git. One development pair counted by hand (finding 7); no other score computed. |
-| 2026-12-03 | shaping → shaped | 6 scopes, 4w, work content 16-22.5h (core S1-S4 11.5-16h). Core: protocol frozen first, development stage with a stop rule, held-out set labelled in two blind passes and frozen, measurement as a hand-opened evidence PR. S5-S6 (`near-copy` kind, switch, ADR-0006, documents) only with a pass. D1-D3 open for the owner with defaults (the shaping agent cannot ask). |
+| 2026-12-03 | shaping → shaped | 6 scopes, 4w, work content 16-22.5h (core S1-S4 11.5-16h). Core: protocol frozen first, development stage with a stop rule, held-out set labelled in two passes with no candidate output seen before the freeze, measurement as a hand-opened evidence PR. S5-S6 (`near-copy` kind, switch, ADR-0006, documents) only with a pass. D1-D3 open for the owner with defaults (the shaping agent cannot ask). |
 | 2026-12-03 | shaped | The owner decided D1-D3 in the main session, each on its default: the three candidates (`jaccard-0.50`, `jaccard-0.30`, `containment-0.80`; w = 3; at least 3 shared triples), cycle 12's four-condition bar with true meaning `redundant`, and the development stop rule (at least 3 of 5 `redundant` pairs, false not above found). No scope, no-go or circuit-breaker text changes. |
 | 2026-12-03 | shaped | The owner's protocol clarifications before the pitch PR: (1) selection is frozen from the development results alone (most of the 5 found, then fewest false, then table order) and only the selected candidate runs on the held-out set; (2) a second testability rule: fewer than 2 held-out `redundant` pairs that are not restatements makes the verdict not testable, not a failure; (3) the floors and the guard are recorded as development choices and finding 7 as development leakage; the development counts are not evidence of generalisation. |
+| 2026-12-03 | shaped | After the external review of PR 165 at `0efaa46`: supersessions are "not targeted and not scored as true", with each cycle's supersession result stated (cycle 10 none; cycle 11's writing-time hint 1 of 3 tries; cycle 12's mutual top-3 and top-5 1 of 3 among 164 and 278 false pairs); the labelling is blind to every candidate's output (flags, results, scores) until the freeze, not to the candidate rules, which the owner decided and reviews the labels against. |
