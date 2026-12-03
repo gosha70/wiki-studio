@@ -91,15 +91,22 @@ jobs:
     # of the default dev group. Blocking since its first green run on main
     # (6d7f886, run 40430238344, recorded in docs/compatibility.md). The four
     # Release B loop cases run in the separate `memkernel-loop` job below.
-    name: memkernel integration (compat)
+    name: memkernel integration (compat, memkernel ${{ matrix.mk_version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The memkernel releases the harness is tested against, each installed
+        # from PyPI at its exact version. 0.6.0 (tag v0.6.0, 2026-10-30) carries
+        # memkernel #48's counterpart, the snapshot removal (memkernel PR #55)
+        # and the governed import that reads review_state (PR #60); it stays
+        # while no compatibility policy retires it. 0.9.0 (tag v0.9.0,
+        # 2026-11-16) is the newest release, with withdrawal (since 0.7.0).
+        # Also listed in docs/compatibility.md.
+        mk_version: ["0.6.0", "0.9.0"]
     env:
-      # The memkernel release the harness is tested against, installed from
-      # PyPI: 0.6.0 (tag v0.6.0, 2026-10-30) carries memkernel #48's counterpart,
-      # the snapshot removal (memkernel PR #55) and the governed import that
-      # reads review_state (PR #60). Also listed in docs/compatibility.md.
-      MK_VERSION: "0.6.0"
+      MK_VERSION: ${{ matrix.mk_version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -122,17 +129,22 @@ jobs:
   memkernel-loop:
     # The four Release B loop cases end to end (0.7.0 FR-004, FR-032): retain,
     # export, review through api.approve, import, correct, next-session recall,
-    # plus the retry property, against the same pinned memkernel release.
-    # Blocking since memkernel's counterpart (memkernel #48: snapshot removal in
-    # PR #55 and the governed import that reads review_state in PR #60) merged
-    # and the pin moved past it (FR-039); pinned to the 0.6.0 release from
-    # 2026-10-30. The cases are never skipped or marked as expected failures
-    # here.
-    name: memkernel Release B loop
+    # plus the retry property, and the withdrawal case, against the same
+    # memkernel releases as the compat job. Blocking since memkernel's
+    # counterpart (memkernel #48: snapshot removal in PR #55 and the governed
+    # import that reads review_state in PR #60) merged and the pin moved past
+    # it (FR-039). The cases are never skipped or marked as expected failures
+    # here, except the withdrawal case on memkernel older than 0.7.0, which
+    # has no withdrawal (wiki-studio-memkernel-gate-150 FR-003).
+    name: memkernel Release B loop (memkernel ${{ matrix.mk_version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mk_version: ["0.6.0", "0.9.0"]
     env:
-      MK_VERSION: "0.6.0"
+      MK_VERSION: ${{ matrix.mk_version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -246,6 +258,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # Stays on 0.6.0 while the compat and loop jobs also test 0.9.0
+      # (wiki-studio-memkernel-gate-150 D1): the page's install line pins
+      # wiki-studio 0.11.0, which is not on PyPI yet, so the page and this job
+      # move to 0.9.0 together in the 0.11.0 release PR, under that spec's
+      # R-1 to R-5.
       MK_VERSION: "0.6.0"
       EMBEDDING_REVISION: "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     steps:

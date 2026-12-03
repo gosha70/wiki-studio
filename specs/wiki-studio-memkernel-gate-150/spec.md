@@ -61,8 +61,11 @@ built wheel and `memkernel==0.9.0` from PyPI in a fresh virtual environment
 - memkernel's spec amendment for its issue 167 (merged in memkernel
   `abfeaaf`) pins wiki-studio 0.10.0 by wheel sha256 for the governed arms.
   CI tests main's wheel, not 0.10.0, so the measurement's pinned pair is not
-  a pair wiki-studio CI tests; the governed arms inside memkernel's
-  measurement image are open as step 0 of gosha70/memkernel#168.
+  a pair wiki-studio CI tests. (Amended 2026-12-02:) memkernel's measurement
+  image runs that pair: step 0 of gosha70/memkernel#168 was completed by
+  gosha70/memkernel#177 (merged `db17c5e`, 2026-12-02), which installs the
+  0.10.0 wheel by sha256 as the library and as the curator CLI; the image's
+  demo passed with the governed arms. Steps 2 and 4-8 of gosha70/memkernel#168 remain open.
 - memkernel's jobs are not required status checks on main (the required
   checks are Lint & Format, Type Check, Tests 3.11-3.13, Security Scan,
   Build Check, External review on record), so renaming them per version
@@ -184,9 +187,15 @@ with memkernel 0.9.0, each citing a green CI run and its job ids.
 - **FR-008** The status comment states, in its own paragraph, what green
   wiki-studio CI does **not** show: it tests main's wheel, not the
   measurement's pinned pair (wiki-studio 0.10.0 by wheel sha256 with the
-  memkernel the measurement runs), and not the governed arms inside
-  memkernel's measurement image, open as step 0 of gosha70/memkernel#168.
-  It says measurement readiness is decided there.
+  memkernel the measurement runs). It says that pair is exercised in
+  memkernel's measurement image, since step 0 of gosha70/memkernel#168 was
+  completed by gosha70/memkernel#177 (merged `db17c5e`, 2026-12-02), names
+  the measurement gates still open in gosha70/memkernel#168 (step 2, the `CLAUDE.md` check;
+  steps 4-5, the calibration's preregistration, budget and run; step 6, the
+  report's primary endpoint; steps 7-8, the measured run's preregistration,
+  budget, run and report), and says measurement readiness is decided there.
+  (Amended 2026-12-02: the approved wording said step 0 was open; it was
+  completed the same day, before the build PR.)
 - **FR-009** `eval/composition/issue-75-when-this-can-close.md`: the amended
   "When this can close" section. It keeps the existing condition and adds two
   requirements to the published report: the calibration result task by task
