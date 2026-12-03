@@ -12,10 +12,9 @@ PR merges. Replace {build_pr} with that PR's URL. Issue 75 stays open. -->
    the budget rules it out (D2); both correction kinds, replacement and
    withdrawal (D4); and the scripted curator with a preregistered policy as
    the primary composition arm (D3). Its build (the `lc-correct` task set
-   and the governed-composition arm, exercised with the stub agent only)
-   merged as gosha70/memkernel#166 on 2026-11-26. No calibration or measured
-   run has happened; the remaining steps are tracked in
-   gosha70/memkernel#168.
+   and the governed-composition arm) merged as gosha70/memkernel#166 on
+   2026-11-26. No calibration or measured run has happened; the remaining
+   steps are tracked in gosha70/memkernel#168 (see the last section).
 2. **Dependency 6 is met.** "memkernel 0.7 for withdrawal": memkernel 0.7.0
    was released on 2026-11-04 with withdrawal in the governed import.
 3. **The correction loop has a recorded run.** It is committed at
@@ -48,7 +47,18 @@ PR merges. Replace {build_pr} with that PR's URL. Issue 75 stays open. -->
 The jobs above test wiki-studio's main branch, built as a wheel, against
 those memkernel releases. They do not test the pair the measurement pins,
 wiki-studio 0.10.0 by wheel sha256 with the memkernel version the
-measurement runs, and they do not run the governed arms inside memkernel's
-measurement image. That check is open as step 0 of gosha70/memkernel#168:
-the image does not yet carry the wiki-studio library or the 0.10.0 CLI.
+measurement runs. That pair is exercised in memkernel's measurement image:
+step 0 of gosha70/memkernel#168 was completed by gosha70/memkernel#177
+(merged as `db17c5e` on 2026-12-02), which installs the 0.10.0 wheel by its
+sha256 as the library and as the curator CLI, and the image's demo ran the
+governed arms with no failures. The measurement is still not ready. These
+gates in gosha70/memkernel#168 remain open:
+
+- step 2, one real session confirming the agent loads `CLAUDE.md`;
+- steps 4 and 5, the calibration's preregistration and budget, then the
+  calibration;
+- step 6, the report's primary endpoint for the lc-correct arms;
+- steps 7 and 8, the measured run's preregistration and budget, then the
+  run and its report.
+
 Whether the measurement is ready is decided there, not by wiki-studio's CI.

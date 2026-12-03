@@ -88,11 +88,11 @@ Issue 75 stays open throughout.
 
 Green wiki-studio CI after this change tests main's wheel with memkernel
 0.6.0 and 0.9.0. It does not test the measurement's pinned pair (wiki-studio
-0.10.0 by wheel sha256 with the memkernel the measurement runs), and it does
-not run the governed arms inside memkernel's measurement image; that check
-is open as step 0 of gosha70/memkernel#168. The build PR's body and the
-issue 75 status comment (FR-008) both say so; neither claims measurement
-readiness.
+0.10.0 by wheel sha256 with the memkernel the measurement runs). That pair
+runs in memkernel's measurement image since gosha70/memkernel#177 completed
+step 0 of gosha70/memkernel#168 (amended 2026-12-02); the measurement gates
+still open are steps 2 and 4-8 of gosha70/memkernel#168. The build PR's body and the issue 75
+status comment (FR-008) both say so; neither claims measurement readiness.
 
 ## Risks
 
