@@ -401,7 +401,7 @@ disagree"; `docs/knowledge-contract.md` (the kind, `near_copy_check`, the
 switch); the README environment table; `docs/patterns.md` (the three answers
 to a flag); what was measured, stated plainly (decision pages only,
 extracted, not curated; paraphrases likely missed; supersessions not
-targeted);
+targeted, but one whose pages overlap enough may be flagged);
 `CHANGELOG.md` under `[Unreleased]`; CLAUDE.md's layout line. Every command
 a changed page shows gets its cheapest real check.
 
@@ -432,8 +432,11 @@ a changed page shows gets its cheapest real check.
 
 - No embeddings, no model on any path from `findings`, `approve` or
   `review_state`, and no runtime dependency.
-- No supersession detection: `supersedes` pairs are neutral in scoring and
-  the documents say the kind does not find them.
+- No supersession targeting: `supersedes` pairs are neutral in scoring,
+  neither targeted nor credited as true. The kind has no disposition labels
+  at runtime, so a supersession whose pages overlap enough can still be
+  flagged (cycle 12's mutual rank flagged one), unless the replaced page
+  already carries `superseded_by`; the documents say so.
 - No write from `findings`; `promoter.py` stays the only wiki writer.
 - No automatic merge, supersession, deletion or approval change.
 - No `lint`, `lint --health` or `--strict` change; no `findings_version`
@@ -515,3 +518,4 @@ never-list is in the frontmatter.
 | 2026-12-03 | shaped | The owner decided D1-D3 in the main session, each on its default: the three candidates (`jaccard-0.50`, `jaccard-0.30`, `containment-0.80`; w = 3; at least 3 shared triples), cycle 12's four-condition bar with true meaning `redundant`, and the development stop rule (at least 3 of 5 `redundant` pairs, false not above found). No scope, no-go or circuit-breaker text changes. |
 | 2026-12-03 | shaped | The owner's protocol clarifications before the pitch PR: (1) selection is frozen from the development results alone (most of the 5 found, then fewest false, then table order) and only the selected candidate runs on the held-out set; (2) a second testability rule: fewer than 2 held-out `redundant` pairs that are not restatements makes the verdict not testable, not a failure; (3) the floors and the guard are recorded as development choices and finding 7 as development leakage; the development counts are not evidence of generalisation. |
 | 2026-12-03 | shaped | After the external review of PR 165 at `0efaa46`: supersessions are "not targeted and not scored as true", with each cycle's supersession result stated (cycle 10 none; cycle 11's writing-time hint 1 of 3 tries; cycle 12's mutual top-3 and top-5 1 of 3 among 164 and 278 false pairs); the labelling is blind to every candidate's output (flags, results, scores) until the freeze, not to the candidate rules, which the owner decided and reviews the labels against. |
+| 2026-12-03 | shaped | After the re-review at `a7246ae`: the no-go and the documents line no longer promise the kind does not find supersessions; it has no disposition labels at runtime, so an overlapping supersession may be flagged unless the replaced page carries `superseded_by`. |
