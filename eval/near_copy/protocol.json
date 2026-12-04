@@ -1,0 +1,227 @@
+{
+  "study": "issue 121 near-copy study: the frozen protocol",
+  "branch_base": "7b5228bafc62c14cd8930fb7593719f9f9a26b0e",
+  "development": {
+    "inputs": [
+      {"path": "eval/duplicates/corpus.json", "sha256": "fc0f710ab994dd4a57a9bb23e700bd61b2ffde58f66a54bb30353c6cc5bbc4de"},
+      {"path": "eval/duplicates/labels.json", "sha256": "e1c34ca9533aedb39482d628fd8704752035fba3ca34f132d730f8a555082287"},
+      {"path": "eval/duplicate_audit/audit.py", "sha256": "6e38b25af63ce3d4f08de1bdb5db40ece62c1d3397f71b737bb708739523d8c5"},
+      {"path": "eval/similar/rank.py", "sha256": "4fcf98f8b231e3b0a605fc0690529e976a98ae10cb5e51715909b8976844cc80"}
+    ],
+    "corpus_pages": {
+      "root": "eval/duplicates/corpus",
+      "corpus_json": "eval/duplicates/corpus.json",
+      "rule": "Every page listed in corpus.json must exist under root and hash to its entry's sha256, checked with eval.duplicate_audit.audit.check_pages over this study's own set paths."
+    },
+    "labels": "eval/duplicates/labels.json",
+    "rule": "Before any held-out page is extracted, the three candidates run once on cycle 10's frozen corpus and labels under the text rule and the flag below, where n is its 5 redundant pairs. The stage only selects a candidate and can stop the bet; its counts are not evidence that the rule generalises and never decide a pass. They are reported as committed and the candidates are not run on that corpus again for any reading (a CI test may only reproduce the committed bytes).",
+    "stop_rule": {
+      "min_found": 3,
+      "of": 5,
+      "false_not_above_found": true,
+      "integer_form": "found >= 3 and false <= found",
+      "rule": "The stage says go only if at least one candidate finds at least 3 of the 5 redundant pairs with its false pairs not above the pairs it finds; otherwise stop, and the bet stops (trigger 0). A candidate that flags nothing never gives go."
+    },
+    "stage_lines": {
+      "go": "Development stage: go",
+      "stop": "Development stage: stop"
+    },
+    "stage_line_rule": "report.md holds exactly one development stage line.",
+    "selected_line": "Selected: <candidate>",
+    "selected_line_rule": "With go, report.md holds exactly one Selected line; with stop, none.",
+    "selection": {
+      "among": "the candidates that meet the stop rule",
+      "steps": [
+        "the most of the 5 redundant pairs found",
+        "the fewest false pairs",
+        "the first in the candidates' order"
+      ],
+      "only_selected_on_held_out": "Only the selected candidate ever runs on the held-out set; no candidate is chosen from held-out results."
+    }
+  },
+  "text_rule": {
+    "title": "the frontmatter title, review.frontmatter_value(text, \"title\"), the empty string when absent",
+    "join": "the title, one newline, then the body",
+    "body": "the lines after the closing --- when the first line is ---, as conflicts._body_lines reads them; all lines when there is no frontmatter",
+    "heading_rule": "every Markdown heading line is dropped: an ATX heading, at most three spaces, one to six #, then a space, a tab or the end of the line; fenced code is not tracked, so such a line inside a code fence is dropped too",
+    "lowercase": true,
+    "token_pattern": "[a-z0-9][a-z0-9-]*",
+    "token_source": "wiki_studio.wiki_state._TOKEN_RE",
+    "token_rule": "_TOKEN_RE.findall over the lowercased text, in order, no stop-word drop; one token list per page, so a triple may span the title and the body or two lines. The scorer refuses to run if _TOKEN_RE.pattern differs from token_pattern.",
+    "shingle_size": 3,
+    "set": "distinct",
+    "set_rule": "the distinct word triples of the token list, each a tuple of three consecutive tokens, built once per page",
+    "too_short": "a page with fewer than 3 tokens has no triple, is never compared and is counted as too short"
+  },
+  "same_page_type": true,
+  "page_type_rule": "The unordered pair {A, B} is compared only when both pages carry the same frontmatter page_type (review.frontmatter_value) and both have at least one triple.",
+  "min_shared": 3,
+  "guard_rule": "Every candidate also needs s >= min_shared.",
+  "candidates": [
+    {"name": "jaccard-0.50", "measure": "jaccard", "floor_numerator": 1, "floor_denominator": 2},
+    {"name": "jaccard-0.30", "measure": "jaccard", "floor_numerator": 3, "floor_denominator": 10},
+    {"name": "containment-0.80", "measure": "containment", "floor_numerator": 4, "floor_denominator": 5}
+  ],
+  "flag_rule": "With s the shared triples, u the union (|A| + |B| - s) and m the smaller set, a candidate flags {A, B} when s >= min_shared and floor_denominator * s >= floor_numerator * u (jaccard) or floor_denominator * s >= floor_numerator * m (containment). Each flagged pair carries s, u and m. No other candidate, w, floor or guard.",
+  "dispositions": {
+    "true": ["redundant"],
+    "neutral": ["supersedes", "conflicting"],
+    "false": ["companion", "distinct-by-precondition", "unrelated"],
+    "unlisted": "false",
+    "label_rule": "A pair's label is its disposition in the set's labels (for the held-out set, labels.json pairs and cross_pairs and sweep-labels.json pairs), else unrelated. Neutral pairs are excluded from both true and false and reported apart. n is the number of redundant pairs in the labels; the pairs found are the flagged redundant pairs; the false pairs are the flagged false pairs."
+  },
+  "restatement": {
+    "function": "eval.duplicate_audit.audit.is_restatement",
+    "fields": ["repository", "spec_path", "source_kind", "origin_issue"],
+    "source": "the two pages' corpus.json entries",
+    "rules": {
+      "a": "the same spec directory",
+      "b": "a pitch and a spec bundle of the same repository whose integer origin_issue equals the pitch id's leading number",
+      "c": "two pitches"
+    },
+    "rule": "Cycle 12's rule, imported, not restated; a pair is named by the first rule it meets, in the order a, b, c; every other pair is not a restatement.",
+    "development_set": "Cycle 10's corpus holds no pitch and no source_kind or origin_issue fields, so only a can apply there."
+  },
+  "pair_scopes": {
+    "function": "eval.duplicate_audit.audit.pair_scope",
+    "order": ["one-feature", "within-repository", "cross-repository"],
+    "binding": false
+  },
+  "bar": {
+    "applies_to": "the held-out set only, the selected candidate alone",
+    "min_true_pairs": 8,
+    "recall_numerator": 3,
+    "recall_denominator": 4,
+    "recall_integer_form": "4 * found >= 3 * n",
+    "false_not_above_found": true,
+    "false_integer_form": "false <= found",
+    "min_non_restatement_found": 2,
+    "rule": "The selected candidate passes when all four hold: (1) n >= 8; (2) 4 * found >= 3 * n; (3) false <= found; (4) at least 2 of its pairs found are not restatements."
+  },
+  "testability": {
+    "min_true_pairs": 8,
+    "min_non_restatement_true_pairs": 2,
+    "rule": "Checked on the frozen labels before any score: the verdict is not testable, never a failure, if the labels hold (a) fewer than 8 redundant pairs, or (b) fewer than 2 redundant pairs that are not restatements."
+  },
+  "verdicts": ["winner", "no candidate clears the bar", "not testable"],
+  "verdict_rule": "winner when the selected candidate passes; no candidate clears the bar when the set is testable and it does not pass; not testable when either testability rule fails.",
+  "winner_lines": {
+    "jaccard-0.50": "Winner: jaccard-0.50",
+    "jaccard-0.30": "Winner: jaccard-0.30",
+    "containment-0.80": "Winner: containment-0.80",
+    "none": "Winner: none"
+  },
+  "winner_line_rule": "report.md holds exactly one winner line. A candidate's line appears only when it is the selected candidate and passes; Winner: none goes with the other two verdicts. Nothing else counts toward the verdict.",
+  "held_out": {
+    "repositories": [
+      {
+        "repository": "wiki-studio",
+        "pin": "7aed012c8ad3f3f34243c14dec47fe4a62e46689",
+        "commit_date": "2026-12-03",
+        "checkout": "this repository",
+        "sources": "every specs/<name>/plan.md and specs/<name>/spec.md (plan before spec) and every specs/pitches/<id>/pitch.md at the pin, with no exclusion",
+        "pin_rule": "main after the pitch merged and before this bundle existed on main; the merge of this bundle, its approval or anything after it is never the pin",
+        "pin_check": "git rev-parse --verify 7aed012c8ad3f3f34243c14dec47fe4a62e46689^{commit}; commit date from git log -1 --format=%cs"
+      },
+      {
+        "repository": "memkernel",
+        "pin": null,
+        "pin_rule": "the commit its local main points to when the extraction runs, resolved by extract.py with read-only git -C ../memkernel rev-parse --verify main^{commit} and recorded in full, with its commit date, in corpus.json",
+        "checkout": "../memkernel",
+        "sources": "specs/<name>/plan.md and specs/<name>/spec.md (plan before spec) of the three directories only",
+        "directories": [
+          "memkernel-0-17-supersede-and-canonical-hash",
+          "memkernel-0-18-imported-page-collapse",
+          "memkernel-0-19-experience-library"
+        ],
+        "directory_check": "each directory must exist at the pin, checked with ls-tree"
+      }
+    ],
+    "excluded_repositories": ["code-copilot-team"],
+    "no_network": "Nothing is fetched, and nothing is written to either repository.",
+    "extraction_rule": "Cycle 10's rule, unchanged and not tuned (specs/wiki-studio-duplicates-121/spec.md FR-004 to FR-007), applied through eval/duplicates/extract.py's own functions imported read-only, as cycle 12 specified it (eval/duplicate_audit/README.md, The extraction rule). An item extracted badly is kept as written and listed in held-out/README.md; an item left out still takes its ordinal.",
+    "slug_rule": {
+      "wiki-studio spec": "ws-<spec name>-<plan|spec>-<nn>",
+      "wiki-studio pitch": "ws-pitch-<pitch id>-<nn>",
+      "memkernel spec": "mk-<spec name>-<plan|spec>-<nn>",
+      "nn": "the item's 1-based ordinal in its file, two digits",
+      "source": "cycle 12's (eval/duplicate_audit/README.md, Slugs, pages and corpus.json)"
+    },
+    "page_path": "held-out/corpus/<repository>/<slug>.md; an entry's page is that path relative to held-out/corpus/",
+    "corpus_json": {
+      "records": ["both pins and commit dates", "the options (wiki_studio_only)", "the pages", "left_out by id only"],
+      "page_fields": ["page", "repository", "spec_path", "line_start", "line_end", "form", "title", "sha256", "source_kind", "origin_issue", "section_heading"],
+      "order": "pages sorted by page",
+      "source_kind": "spec or pitch",
+      "origin_issue": "for a spec page, the integer on the issue: line inside the origin: block of its bundle's plan.md frontmatter at the pin, else null; for a pitch page, null",
+      "section_heading": "the text of the H2 line the item sits under, without ## "
+    },
+    "families": ["wiki-studio", "memkernel"],
+    "narrowing": "trigger 1, end of week 1 without the extraction: run with --wiki-studio-only; memkernel is dropped and wiki_studio_only is recorded as true",
+    "blinding": {
+      "blinded": "every candidate's flags, results and scores, until held-out/freeze.json exists; no candidate runs on a held-out page before then",
+      "not_blinded": "the candidate rules, published in this protocol, and the owner, who reviews the labels"
+    },
+    "isolation": "The labeller never opens eval/near_copy/audit.py, any results/ directory under eval/, or any report.md, runs no script, and computes no token set, overlap, rank or score.",
+    "labelling": {
+      "grouping": {
+        "file": "held-out/labels.json",
+        "rule": "Cycle 10's labelling, unchanged (specs/wiki-studio-duplicates-121/spec.md FR-013 to FR-016), per family: read every page, group pages that answer the same question, give each in-group pair one disposition of the six with a one-line reason naming the question; a within-family pair outside every group is unlabelled (unrelated); one summary pass over all families lists cross-repository pairs, each read before labelling; an unlisted cross pair is unrelated. A pitch decision and the spec decision it restates are labelled by content like any pair.",
+        "commit": "its own commit"
+      },
+      "sweep": {
+        "file": "held-out/sweep-labels.json",
+        "rule": "After the grouping commit, the labeller reads every pair listed in held-out/sweep.json that labels.json does not label and labels it with one disposition of the six and a one-line reason; labels.json is not changed.",
+        "commit": "its own commit, after the sweep list's"
+      },
+      "no_relabel": "No label is changed by the labeller after its commit."
+    },
+    "sweep": {
+      "k": 5,
+      "page_lists": "eval.duplicate_audit.audit.page_lists",
+      "rule": "For every held-out page, the first 5 pages of its type in its list under the shipped hint rule, page_lists over the whole held-out set, each page removed from the index for its own query.",
+      "file": "held-out/sweep.json",
+      "render": "The main session renders the distinct unordered pairs, sorted, without ranks or scores, with eval/near_copy/sweep.py, as its own commit."
+    },
+    "review_sample": {
+      "script": "eval/near_copy/sample.py",
+      "file": "held-out/review-sample.json",
+      "seed": 121,
+      "size": 20,
+      "population": "the within-family pairs labelled false in labels.json or sweep-labels.json",
+      "split": {"wiki-studio": 16, "memkernel": 4},
+      "shortfall": "a family with fewer false pairs than its share gives all it has and the rest come from the other family",
+      "draw": "random.Random(121).sample(sorted(population), k) within each family",
+      "when": "once, from the last labelling commit's labels, before any owner change; never re-drawn"
+    },
+    "owner_review": "every true, neutral and companion label in both files, every listed cross pair and the 20 sampled pairs; changes land as commits before the freeze",
+    "freeze": "held-out/freeze.json states the counts of both testability rules and, when either fails, that the verdict is not testable, before any candidate runs on the set; the measurement still runs and is published. No source is added after labelling starts.",
+    "triggers": {
+      "2": "middle of week 2, the sweep pass not started: the sweep pass is dropped, the labels are the grouping pass alone, and the report says so",
+      "3": "end of week 2, the freeze not landed: the labels freeze as reviewed by then"
+    }
+  },
+  "time_bound": {
+    "seconds": 10,
+    "pages": 500,
+    "where": "the CI runner",
+    "cycle_rule": "eval.duplicate_audit.audit.synthetic_pages: page i is held-out page i mod N in corpus.json order; copy c = i div N sits at the page's title-slug path, with -c<c> appended to the stem for c >= 1; an index.md links all 500 in that order; a log.md is present.",
+    "measure": "the wall time of one findings run with the switch on minus one with it off, on that wiki",
+    "early_sign": "the scorer records its own pass time on this wiki",
+    "inverted_index": "the scan may count shared triples through an inverted index over triples, because it gives the same counts; the replay test proves the pairs identical",
+    "miss": "the kind is cut (trigger 5), never replaced by a rule nobody measured"
+  },
+  "not_binding": {
+    "per_100_pages": "counts per 100 pages, two decimals",
+    "false_by_disposition": "false pairs by disposition",
+    "neutral_flagged": "neutral pairs flagged, by disposition",
+    "by_scope_and_restatement": "flagged pairs by pair scope and by restatement or not",
+    "recall_by_pass": "recall split by the labelling pass that labelled each redundant pair",
+    "too_short": "the pages too short to compare",
+    "development": "the development counts, copied as committed",
+    "wall_times": "the wall times",
+    "post_hoc": "Anything found after a run goes only into results/post-hoc.json (\"binding\": false) and a 'Post hoc (not binding)' report section, computed by eval/near_copy/post_hoc.py with its rule in one constant, importing audit.py read-only, with its own test. results/development.json and results/held-out.json are never edited after their run, and audit.py is never changed for it. It never changes w, the text rule, a floor, the guard, the bar, the stop or selection rule, a label or a verdict line, and no second reading counts."
+  },
+  "caveat": "w, the text rule, the three floors and the guard are development choices, made with some knowledge of the development data (the cycle 10 report publishes these pairs' overlaps); cycle 10's 5 redundant pairs have been read by four cycles and are all one spec directory's restatements; the development counts are not evidence that the rule generalises; the held-out set is the only binding evidence.",
+  "leakage": "Finding 7's disclosure, recorded as development leakage: while shaping, the shaper counted by hand the word triples of the empty-body pair's two published titles (cct-routing-effective-endpoint-plan-01 and cct-routing-effective-endpoint-spec-01); they share 3 of 12, so every candidate misses that pair and the development stage can find at most 4 of 5; the count set no parameter."
+}
