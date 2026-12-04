@@ -439,7 +439,8 @@ Every phase's gate is the full gate of the spec's Constraints.
 7. **A flaw found after a run is post hoc** (FR-011): never a change to the
    protocol, a label or a verdict line. It is computed by its own script,
    `post_hoc.py`, never by a change to `audit.py`, whose bytes both results
-   files record.
+   files record. It goes only into `results/post-hoc.json`; the two results
+   files are never edited after their run.
 8. **Trust nothing the driver reports without a check.** Before trusting
    `landed`, re-run the gate on the branch head and check no phase was
    bypassed without its record; after a run, confirm with `gh pr list` that

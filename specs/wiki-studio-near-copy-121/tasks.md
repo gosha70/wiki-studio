@@ -205,7 +205,7 @@
 **At the pause after US8 — main session and owner (FR-038, FR-039; plan, owner step 9):**
 - Do not resume run 1 (a resume could reach the driver's own PR, which would name issue 121 for closure). If the driver opened a PR anyway, close it unmerged.
 - Run `../code-copilot-team/scripts/pre-pr-check.sh --closes none --title <title> --body-file <file> --base main`; open the evidence PR by hand, its body naming issue 121 without a closing keyword; confirm `gh pr view <n> --json closingIssuesReferences` lists nothing; external review, the `reviewed` label after the review of its head, merge with a merge commit, never squash.
-- A flaw found in review goes into `results/post-hoc.json` (`"binding": false`), computed by `eval/near_copy/post_hoc.py` with its own test and never by a change to `audit.py` (FR-011), plus a "Post hoc (not binding)" report section; nothing in the protocol, the labels or the winner line changes.
+- A flaw found in review goes into `results/post-hoc.json` (`"binding": false`), computed by `eval/near_copy/post_hoc.py` with its own test and never by a change to `audit.py`; `development.json` and `held-out.json` are never edited (FR-011), plus a "Post hoc (not binding)" report section; nothing in the protocol, the labels or the winner line changes.
 - The spec amendment: FR-039's slot, the triggers that fired, the winner, run 2's `automation.json`, re-approval. With `none` or `not testable` the kind is cut (trigger 4) and there is no run 2.
 
 ---
