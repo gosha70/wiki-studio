@@ -437,7 +437,9 @@ Every phase's gate is the full gate of the spec's Constraints.
 6. **Wall time lives in the timing files**, checked for keys only; the
    results files are reproduced byte for byte.
 7. **A flaw found after a run is post hoc** (FR-011): never a change to the
-   protocol, a label or a verdict line.
+   protocol, a label or a verdict line. It is computed by its own script,
+   `post_hoc.py`, never by a change to `audit.py`, whose bytes both results
+   files record.
 8. **Trust nothing the driver reports without a check.** Before trusting
    `landed`, re-run the gate on the branch head and check no phase was
    bypassed without its record; after a run, confirm with `gh pr list` that
@@ -669,8 +671,10 @@ content type is compared (below).
     pitch's words read literally: `schema.PROMOTABLE_PAGE_TYPES`, the seven
     promotable types (the five plus glossary and open-question; never
     index, log or overview), imported rather than restated. Pairs are still
-    of the same type. Only decision pages are measured, so for the other six
-    types the documents (US11) say the kind runs but was not measured.
+    of the same type. Only the held-out pages are measured: the sections cycle 10's
+    rule takes as decisions, some of them requirement items (fact 14). So
+    for the other six types the documents (US11) say the kind runs but was
+    not measured, and they give the requirement-item count.
 12. **O12 — `near_copy_check` and its CLI line.** The pitch says "ran | off,
     pages compared". Default: `{"state": "ran" | "off", "pages_compared":
     <int>}`, counting the pages read that carry at least one triple; the CLI
