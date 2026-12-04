@@ -563,8 +563,10 @@ phase, two fix sessions per phase, the gate of the spec's Constraints,
   files and two passes may run to dozens. Mitigation: the labelling notes
   group them by question; trigger 3 freezes as reviewed.
 - **Requirements extracted as decisions** (fact 14). Mitigation: the rule is
-  not tuned; the held-out README lists the source of every page, so the
-  reviewer can see them.
+  not tuned; each page records its `section_heading`, the held-out README
+  names those sections with their page counts, and the report and the
+  documents say the measured pages are what cycle 10's rule takes as
+  decisions, with that count.
 - **The labeller learns the rule.** The README publishes the candidates.
   Mitigation: the pitch accepts this (the rules are not blinded); labels are
   by content; the labeller never sees flags, results or scores, and the
