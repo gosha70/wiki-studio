@@ -2,7 +2,7 @@
 spec_mode: full
 feature_id: wiki-studio-near-copy-121
 risk_category: feature
-status: draft
+status: approved
 date: 2026-12-04
 ---
 

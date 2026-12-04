@@ -3,7 +3,7 @@ spec_mode: full
 feature_id: wiki-studio-near-copy-121
 risk_category: feature
 justification: "A measurement whose value rests on a text rule, three candidates, a bar, two testability rules and a stop and selection rule frozen and reviewed before any score; a development stage that can end the bet and alone selects the one candidate the held-out set may see; a fresh held-out set extracted at pinned commits and labelled in two passes by a session blind to every candidate's output; five main-session script runs between phases. Then, only with a pass, an on-by-default findings kind run at session start and over MCP, a new findings object, a new environment switch read by both constructors, and a body-line convention needing ADR-0006. A full spec pins each rule, the per-phase truth rule, the hand-opened PRs that close nothing and the cut path before two unattended runs."
-status: draft
+status: approved
 date: 2026-12-04
 collaboration_mode: single
 origin:
