@@ -1,0 +1,7 @@
+{
+  "clock": "time.perf_counter",
+  "pages": 299,
+  "seconds": 0.17943,
+  "set": "development",
+  "study": "issue 121 near-copy study: the wall seconds of each pass"
+}

@@ -1,0 +1,185 @@
+{
+  "candidates": {
+    "containment-0.80": {
+      "candidate": "containment-0.80",
+      "false": 0,
+      "flagged": 0,
+      "found": 0,
+      "neutral": 0,
+      "non_restatement_found": 0,
+      "not_binding": {
+        "binding": false,
+        "by_scope": {
+          "cross-repository": 0,
+          "one-feature": 0,
+          "within-repository": 0
+        },
+        "false_by_disposition": {
+          "companion": 0,
+          "distinct-by-precondition": 0,
+          "unrelated": 0
+        },
+        "flagged_by_restatement": {
+          "-": 0,
+          "a": 0,
+          "b": 0,
+          "c": 0
+        },
+        "found_by_restatement": {
+          "-": 0,
+          "a": 0,
+          "b": 0,
+          "c": 0
+        },
+        "neutral_by_disposition": {
+          "conflicting": 0,
+          "supersedes": 0
+        },
+        "per_100_pages": {
+          "false": 0.0,
+          "flagged": 0.0,
+          "found": 0.0,
+          "neutral": 0.0
+        }
+      },
+      "pairs": []
+    },
+    "jaccard-0.30": {
+      "candidate": "jaccard-0.30",
+      "false": 0,
+      "flagged": 1,
+      "found": 1,
+      "neutral": 0,
+      "non_restatement_found": 0,
+      "not_binding": {
+        "binding": false,
+        "by_scope": {
+          "cross-repository": 0,
+          "one-feature": 1,
+          "within-repository": 0
+        },
+        "false_by_disposition": {
+          "companion": 0,
+          "distinct-by-precondition": 0,
+          "unrelated": 0
+        },
+        "flagged_by_restatement": {
+          "-": 0,
+          "a": 1,
+          "b": 0,
+          "c": 0
+        },
+        "found_by_restatement": {
+          "-": 0,
+          "a": 1,
+          "b": 0,
+          "c": 0
+        },
+        "neutral_by_disposition": {
+          "conflicting": 0,
+          "supersedes": 0
+        },
+        "per_100_pages": {
+          "false": 0.0,
+          "flagged": 0.33,
+          "found": 0.33,
+          "neutral": 0.0
+        }
+      },
+      "pairs": [
+        "code-copilot-team/routing/cct-routing-effective-endpoint-plan-02.md code-copilot-team/routing/cct-routing-effective-endpoint-spec-02.md 46/127/67 redundant one-feature a"
+      ]
+    },
+    "jaccard-0.50": {
+      "candidate": "jaccard-0.50",
+      "false": 0,
+      "flagged": 0,
+      "found": 0,
+      "neutral": 0,
+      "non_restatement_found": 0,
+      "not_binding": {
+        "binding": false,
+        "by_scope": {
+          "cross-repository": 0,
+          "one-feature": 0,
+          "within-repository": 0
+        },
+        "false_by_disposition": {
+          "companion": 0,
+          "distinct-by-precondition": 0,
+          "unrelated": 0
+        },
+        "flagged_by_restatement": {
+          "-": 0,
+          "a": 0,
+          "b": 0,
+          "c": 0
+        },
+        "found_by_restatement": {
+          "-": 0,
+          "a": 0,
+          "b": 0,
+          "c": 0
+        },
+        "neutral_by_disposition": {
+          "conflicting": 0,
+          "supersedes": 0
+        },
+        "per_100_pages": {
+          "false": 0.0,
+          "flagged": 0.0,
+          "found": 0.0,
+          "neutral": 0.0
+        }
+      },
+      "pairs": []
+    }
+  },
+  "inputs": {
+    "eval/duplicate_audit/audit.py": "6e38b25af63ce3d4f08de1bdb5db40ece62c1d3397f71b737bb708739523d8c5",
+    "eval/duplicates/corpus.json": "fc0f710ab994dd4a57a9bb23e700bd61b2ffde58f66a54bb30353c6cc5bbc4de",
+    "eval/duplicates/labels.json": "e1c34ca9533aedb39482d628fd8704752035fba3ca34f132d730f8a555082287",
+    "eval/near_copy/protocol.json": "d4f671e377082e05ecc9ce2070766af64804ff2463d486de8b6b2430c5afc381",
+    "eval/similar/rank.py": "4fcf98f8b231e3b0a605fc0690529e976a98ae10cb5e51715909b8976844cc80",
+    "scorer_sha256": "3c87c15ec55672e187e0c7abbf3cff74306f1f40872d4b547cac460ba65b54d6"
+  },
+  "neutral_pairs": {
+    "conflicting": 0,
+    "supersedes": 3
+  },
+  "pages": 299,
+  "selected": null,
+  "selected_line": null,
+  "set": "development",
+  "stop_rule": {
+    "candidates": {
+      "containment-0.80": {
+        "false_not_above_found": true,
+        "found_at_least_min_found": false,
+        "meets": false
+      },
+      "jaccard-0.30": {
+        "false_not_above_found": true,
+        "found_at_least_min_found": false,
+        "meets": false
+      },
+      "jaccard-0.50": {
+        "false_not_above_found": true,
+        "found_at_least_min_found": false,
+        "meets": false
+      }
+    },
+    "line": "Development stage: stop",
+    "outcome": "stop"
+  },
+  "study": "issue 121 near-copy study: shared word triples on one set",
+  "text_rule": {
+    "shingle_size": 3,
+    "token_pattern": "[a-z0-9][a-z0-9-]*"
+  },
+  "too_short": {
+    "count": 0,
+    "pages": []
+  },
+  "true_pairs": 5
+}
