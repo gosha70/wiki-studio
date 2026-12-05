@@ -14,3 +14,6 @@ To resume: append a line 'approved-by: <name> <date>' below, then run:
 
 <!-- checkpoint-after-phase: 1 -->
 approved-by: gosha70 2026-12-05
+
+### Phase 2 complete — US2: The scorer (S2) (2026-12-05T15:25:00Z)
+Review: PASS (see specs/wiki-studio-near-copy-121/collaboration/build-review-phase-2.md).
