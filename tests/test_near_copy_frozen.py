@@ -25,7 +25,7 @@ STUDY_DIR = REPO_ROOT / "eval" / "near_copy"
 README = STUDY_DIR / "README.md"
 PROTOCOL = STUDY_DIR / "protocol.json"
 
-README_SHA256 = "4f51135189f578c07060289c2edf564e4ebf0534a2e846cb4eda4d9afe822dd8"
+README_SHA256 = "0ac7b1112e320be239fe1bfbe93a29ff5721463816deba3da5081717bae4e5e3"
 PROTOCOL_SHA256 = "d4f671e377082e05ecc9ce2070766af64804ff2463d486de8b6b2430c5afc381"
 
 # (name, measure, floor_numerator, floor_denominator), in the frozen order.

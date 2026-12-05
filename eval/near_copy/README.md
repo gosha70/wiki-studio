@@ -328,7 +328,8 @@ overlap, so the report gives recall split by the pass that labelled each
 ### The review sample
 
 20 pairs drawn by `eval/near_copy/sample.py` with seed 121 from the
-within-family pairs labelled false in both label files: a fixed 16 from
+within-family pairs labelled false in either label file (`labels.json` or
+`sweep-labels.json`): a fixed 16 from
 `wiki-studio` and 4 from `memkernel`. A family with fewer false pairs than its
 share gives all it has and the rest come from the other family. Within each
 family the draw is `random.Random(121).sample(sorted(population), k)`. It is
