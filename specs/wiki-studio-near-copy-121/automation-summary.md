@@ -30,3 +30,6 @@ To resume: append a line 'approved-by: <name> <date>' below, then run:
 
 <!-- checkpoint-after-phase: 2 -->
 approved-by: gosha70 2026-12-05
+
+### Phase 3 complete — US3: The development stage, recorded (S2) (2026-12-05T16:22:39Z)
+Review: PASS (see specs/wiki-studio-near-copy-121/collaboration/build-review-phase-3.md).
