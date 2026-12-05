@@ -1,7 +1,7 @@
 {
   "pitch_id": "121-near-copy-audit",
   "cycle": "13",
-  "updated_at": "2026-12-05T15:07:54Z",
+  "updated_at": "2026-12-05T16:22:39Z",
   "scopes": [
     {
       "id": "S1",
@@ -13,9 +13,9 @@
     {
       "id": "S2",
       "name": "The scorer and the development stage, ~2-3h",
-      "status": "downhill",
-      "last_updated": "2026-12-05T15:07:54Z",
-      "note": "auto-build: phase 2 started"
+      "status": "done",
+      "last_updated": "2026-12-05T16:22:39Z",
+      "note": "auto-build: phase 3 landed 699373a"
     },
     {
       "id": "S3",
