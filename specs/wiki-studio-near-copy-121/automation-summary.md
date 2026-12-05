@@ -17,3 +17,16 @@ approved-by: gosha70 2026-12-05
 
 ### Phase 2 complete — US2: The scorer (S2) (2026-12-05T15:25:00Z)
 Review: PASS (see specs/wiki-studio-near-copy-121/collaboration/build-review-phase-2.md).
+
+## Milestone checkpoint — after phase 2 (US2: The scorer (S2))
+
+Paused 2026-12-05T15:25:03Z for batched manual testing + retro.
+
+- [ ] Manual testing of phases up to 2 complete
+- [ ] Retro notes recorded
+
+To resume: append a line 'approved-by: <name> <date>' below, then run:
+`scripts/auto-build-loop.sh wiki-studio-near-copy-121 --resume`
+
+<!-- checkpoint-after-phase: 2 -->
+approved-by: gosha70 2026-12-05
