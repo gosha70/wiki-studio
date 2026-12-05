@@ -690,6 +690,8 @@ class EndToEndTest(unittest.TestCase):
         self.assertEqual(results["true_pairs"], 7)
         self.assertEqual(results["candidates"][J30]["false"], 2)
         self.assertEqual(results["verdict"], "not testable")
+        self.assertFalse(results["testability"]["min_true_pairs"])
+        self.assertTrue(results["testability"]["min_non_restatement_true_pairs"])
         self.assertEqual(results["winner_line"], "Winner: none")
         self.assertEqual(results["recall_by_pass"]["sweep"], {"true_pairs": 0, "found": 0})
 
@@ -785,6 +787,17 @@ class RefusalTest(unittest.TestCase):
         write_study(self.root, freeze=False)
         write_freeze(self.root, scorer_sha256="0" * 64)
         self.assert_refused(audit.HELD_OUT, audit.SCORER_PATH, "0" * 64, sha256_of(Path(audit.__file__)))
+
+    def test_held_out_when_the_freeze_and_the_development_result_disagree_on_the_scorer(self) -> None:
+        write_study(self.root, freeze=False)
+        path = self.root / audit.DEVELOPMENT_RESULTS_PATH
+        development = read_json(path)
+        development[audit.INPUTS_KEY][audit.SCORER_SHA256_KEY] = "1" * 64
+        write_json(path, development)
+        write_freeze(self.root, scorer_sha256=sha256_of(Path(audit.__file__)))
+        self.assert_refused(
+            audit.HELD_OUT, f"{audit.DEVELOPMENT_RESULTS_PATH} {audit.INPUTS_KEY}.{audit.SCORER_SHA256_KEY} {'1' * 64}"
+        )
 
     def test_held_out_with_a_null_sweep_pin_and_the_file_present(self) -> None:
         write_study(self.root, freeze=False)

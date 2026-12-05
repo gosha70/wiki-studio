@@ -166,6 +166,22 @@ class CommittedDevelopmentAndReportTest(unittest.TestCase):
             with self.subTest(candidate=name):
                 self.assertIn(stop_rule_row(name, counts, holds[name]), self.lines)
 
+    def test_the_report_states_the_stop_threshold_from_the_protocol(self) -> None:
+        stop_rule = self.protocol[audit.DEVELOPMENT]["stop_rule"]
+        self.assertIn(f"finds at least {stop_rule['min_found']} of the {stop_rule['of']}", flat(self.text))
+
+    def test_the_stop_rule_denominator_is_the_pinned_labels_redundant_count(self) -> None:
+        labels = load_json(REPO_ROOT / audit.study_set(audit.DEVELOPMENT, self.protocol).labels)
+        redundant = [
+            entry
+            for key in ("pairs", "cross_pairs")
+            for entry in labels.get(key, [])
+            if entry["disposition"] == "redundant"
+        ]
+        of = self.protocol[audit.DEVELOPMENT]["stop_rule"]["of"]
+        self.assertEqual(len(redundant), of)
+        self.assertEqual(self.committed["true_pairs"], of)
+
     def test_the_report_lists_every_flagged_pair_as_recorded(self) -> None:
         for name, counts in self.committed["candidates"].items():
             for pair in counts["pairs"]:
