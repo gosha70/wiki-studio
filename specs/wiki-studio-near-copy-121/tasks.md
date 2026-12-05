@@ -83,6 +83,10 @@
 
 ---
 
+**Set by the spec amendment (2026-12-05):** the verdict is `stop` (FR-039, evidence PR #171; trigger 0). US4-US8 below and US9-US11 are cut. Run 1 ended at the pause after US3 and was not resumed; there is no run 2.
+
+---
+
 ## US4: The held-out extraction, sweep and sample code (S3)
 
 <!-- milestone -->

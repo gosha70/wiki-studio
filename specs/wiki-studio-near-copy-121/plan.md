@@ -268,6 +268,23 @@ Each is recorded so the origin-alignment record at approval can cite it.
 15. **The development stage, selected and winner lines** have fixed
     spellings (`Development stage: go|stop`, `Selected: <candidate>`,
     `Winner: <candidate>|none`) so tests can check them.
+16. **The verdict is stop** (spec amendment, 2026-12-05). The development
+    stage (evidence PR #171, merged as c95fe32) found almost nothing on cycle
+    10's frozen corpus: `jaccard-0.50` 0 flagged, `jaccard-0.30` 1 flagged
+    (1 of 5 found, 0 false), `containment-0.80` 0 flagged. The rules are
+    precise but miss most of the known near-copies; one of the 5 has an
+    empty body (finding 7), so at most 4 were reachable. Trigger 0 fired:
+    S3-S6 are cut (US4-US11) and there is no run 2, so `automation.json`
+    keeps run 1's settings. The hill charts: S1 and S2 done (the protocol
+    froze and was signed off; the scorer ran the development stage and its
+    evidence PR merged); S3-S6 cut and left uphill (no cut status). S4
+    stays uphill because the binding held-out measurement never ran; the
+    evidence PR it names carried the development stage. The pitch's chart
+    is copied from this bundle's chart. Two records for the review history:
+    FR-009's review-sample sentence was clarified on main in PR #170 (the
+    run's branch could not touch `spec.md`); and PR #171's last commit,
+    `aba0df3`, is a merge of main into the branch made by "Update branch"
+    before the merge, bringing in only PR #170's two lines.
 
 Close target: none. Issue 121 stays open whatever the verdict; no PR, commit
 message or artifact names it after a closing keyword, and no other issue is
