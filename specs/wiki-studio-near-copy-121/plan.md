@@ -647,7 +647,7 @@ content type is compared (below).
    label.
 7. **O7 — When the review sample is drawn.** Default: once, after the last
    labelling commit (the sweep pass, or the grouping pass if trigger 2
-   dropped the sweep), from within-family false pairs in both label files,
+   dropped the sweep), from within-family pairs labelled false in either label file,
    before any owner change; 16 wiki-studio and 4 memkernel. Alternative:
    draw from the grouping pass alone, right after its commit.
 8. **O8 — How "only the selected candidate" is enforced.** Default:
