@@ -1,19 +1,21 @@
 {
   "pitch_id": "121-near-copy-audit",
   "cycle": "13",
-  "updated_at": "2026-12-04T04:46:03Z",
+  "updated_at": "2026-12-05T16:22:39Z",
   "scopes": [
     {
       "id": "S1",
       "name": "The protocol, frozen before any score, ~1.5-2h plus the owner's review",
-      "status": "uphill",
-      "last_updated": "2026-12-04T04:46:03Z"
+      "status": "done",
+      "last_updated": "2026-12-04T23:53:32Z",
+      "note": "auto-build: phase 1 landed 7c2b0bf"
     },
     {
       "id": "S2",
       "name": "The scorer and the development stage, ~2-3h",
-      "status": "uphill",
-      "last_updated": "2026-12-04T04:46:03Z"
+      "status": "done",
+      "last_updated": "2026-12-05T16:22:39Z",
+      "note": "auto-build: phase 3 landed 699373a"
     },
     {
       "id": "S3",
