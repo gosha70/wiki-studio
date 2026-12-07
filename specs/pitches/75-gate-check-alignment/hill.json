@@ -1,0 +1,43 @@
+{
+  "pitch_id": "75-gate-check-alignment",
+  "cycle": "14",
+  "updated_at": "2026-12-07T02:26:33Z",
+  "scopes": [
+    {
+      "id": "S1",
+      "name": "The mapping, reviewed before code, ~2.5-3.5h plus the owner's review",
+      "status": "uphill",
+      "last_updated": "2026-12-07T02:26:33Z"
+    },
+    {
+      "id": "S2",
+      "name": "The library function and its contract section, ~4.5-7h",
+      "status": "uphill",
+      "last_updated": "2026-12-07T02:26:33Z"
+    },
+    {
+      "id": "S3",
+      "name": "Its tests on the real promote and approve path, ~4-5.5h",
+      "status": "uphill",
+      "last_updated": "2026-12-07T02:26:33Z"
+    },
+    {
+      "id": "S4",
+      "name": "The close condition's draft sentence and the design's status line, ~1h",
+      "status": "uphill",
+      "last_updated": "2026-12-07T02:26:33Z"
+    },
+    {
+      "id": "S5",
+      "name": "The `info` advertisement and the layout line, ~1-1.5h",
+      "status": "uphill",
+      "last_updated": "2026-12-07T02:26:33Z"
+    },
+    {
+      "id": "S6",
+      "name": "The owner texts, ~0.5-1h",
+      "status": "uphill",
+      "last_updated": "2026-12-07T02:26:33Z"
+    }
+  ]
+}
