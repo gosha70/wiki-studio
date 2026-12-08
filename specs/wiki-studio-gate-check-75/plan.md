@@ -3,7 +3,7 @@ spec_mode: full
 feature_id: wiki-studio-gate-check-75
 risk_category: feature
 justification: "A new public function in api.py (a semver-bound surface), a new read-side module that reads the gate's own records (receipts in more than one proposals directory, the audit archive, approval records) and must never write, lock or reach a model, a versioned JSON result a second project will compare with its own check, an info format and capability (a released contract once released), and a mapping the owner reviews before any code. A full spec pins each clause's rule, the per-phase truth rule, the hand-opened PR that closes nothing, and the cut path before an unattended run."
-status: draft
+status: approved
 date: 2026-12-07
 collaboration_mode: single
 origin:
