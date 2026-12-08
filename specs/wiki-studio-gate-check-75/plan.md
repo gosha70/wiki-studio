@@ -157,9 +157,10 @@ file:line the pitch cites holds at f5f69ea except the drift below.
 13. **memkernel.** The local checkout's `refs/remotes/origin/main` file reads
     `56be038ec3b98680d2370fe4d60c66d26ac0981f`; `.git/packed-refs` still holds
     `856aa99` for it. Neither is the pitch's `5b354b8`, so `origin/main` has
-    moved since the pitch (a fetch outside this session). Whether `5b354b8` is
-    an ancestor, and whether `memkernel_ops.py` changed, was not checked (no
-    shell). Cycle 12's US1 phase ran `git -C ../memkernel rev-parse`
+    moved since the pitch (a fetch outside this session). Checked by the
+    main session on 2026-12-07: `5b354b8` is an ancestor of `56be038`, and
+    `git diff 5b354b8 56be038 -- eval/lifecycle-suite/memkernel_ops.py
+    tests/integration/test_lifecycle_corrections_governed.py` is empty. Cycle 12's US1 phase ran `git -C ../memkernel rev-parse`
     (`eval/duplicate_audit/README.md` 204-209), so a phase session can reach
     the checkout with read-only git.
 14. **The driver** (cycles 09-13; `code-copilot-team/scripts/auto-build-loop.sh`):
@@ -248,10 +249,12 @@ Each is recorded so the origin-alignment record at approval can cite it.
    closure and D6 keeps issue 75 open.
 9. **The contract's JSON example is checked by a test** (FR-021, O18), the
    cheapest real check of a shown block under `CLAUDE.md`'s rule.
-10. **Three values are settled by the mapping** (spec FR-006): the JSON types
-    of memkernel's shared names, one breach reason per page and its order,
-    and what `lint_violations` counts. The spec is written on defaults; the
-    owner decides any difference at the pause after US1.
+10. **Two values are settled by the mapping** (spec FR-006): one breach
+    reason per page and its order, and what `lint_violations` counts. The
+    JSON types of memkernel's shared names are decided (O10, lists of page
+    paths, as memkernel); the mapping records memkernel's types beside them.
+    The spec is written on defaults for the two; the owner decides any
+    difference at the pause after US1.
 11. **An owner change at the pause after US1** that changes a pinned rule
     amends the spec in the same main-session commit on the run branch (O16);
     cycle 13 had to fix a spec sentence on `main` by its own PR (#170).
@@ -344,7 +347,7 @@ class GateCheckResult:
     pages: tuple[GatePage, ...]
     unusable_receipts: tuple[UnusableReceipt, ...]
     lint_violations: int
-    # landed, approved, unreviewed_drafts, superseded: int properties; breaches, counts derived
+    # landed, approved, unreviewed_drafts, superseded: sorted page-path tuples (O10); breaches, counts derived
     def as_dict(self) -> dict[str, Any]: ...
 
 def run(paths: WikiPaths, *, baseline_dir: Path | None, receipt_dirs: tuple[Path, ...],
@@ -359,7 +362,8 @@ def gate_check(paths: WikiPaths, *, baseline_dir: str | os.PathLike[str] | None 
 
 ```json
 {"gate_check_version": 1, "governed": true,
- "landed": 3, "approved": 1, "unreviewed_drafts": 1, "superseded": 0,
+ "landed": ["decisions/a.md", "decisions/b.md", "decisions/c.md"],
+ "approved": ["decisions/a.md"], "unreviewed_drafts": ["decisions/c.md"], "superseded": [],
  "breaches": [{"page": "decisions/b.md", "reason": "no_approval"}],
  "counts": {"no_receipt": 0, "no_archive": 0, "no_approval": 1, "deleted": 0},
  "unusable_receipts": [], "lint_violations": 0,
@@ -512,10 +516,11 @@ markers pause after US1 and US6); `build.max_turns: 120`;
   ../memkernel rev-parse`, but `show` of a moved checkout is untested here.
   Mitigation: FR-007's stop-and-report; the main session can then read the
   files at the pause and the owner decides how US1 continues.
-- **memkernel's `gate()` changed after `5b354b8`** (fact 13). Mitigation:
-  FR-007 records the diff; a change is noted, not chased (circuit breaker).
-- **The S1-settled values differ from the defaults** (types, multiplicity,
-  lint count). Mitigation: the owner decides at the pause, before code;
+- **memkernel's `gate()` changes after `5b354b8`** (fact 13: unchanged
+  through `56be038`, checked 2026-12-07). Mitigation: FR-007 records any
+  later diff at US1; a change is noted, not chased (circuit breaker).
+- **The S1-settled values differ from the defaults** (the breach
+  multiplicity and the lint count; the JSON types are decided, O10). Mitigation: the owner decides at the pause, before code;
   the change and the spec FR land in one commit.
 - **Coverage at US3.** A large new module with partial tests could drop the
   total below 92. Mitigation: the module and its tests share the phase; the
@@ -549,14 +554,15 @@ markers pause after US1 and US6); `build.max_turns: 120`;
 Draft defaults; the spec is written on them. None reopens D1-D12 or the
 review's corrections.
 
-**The owner's answers (2026-12-07, main session).** All nineteen on their
-defaults. Asked one by one: O9 (one breach per page, the first that applies),
-O6 (a missing `receipt_dirs` entry refuses with exit 5) and O4 (the mapping
-pins memkernel `5b354b8`). The main session checked on 2026-12-07 that
+**The owner's answers (2026-12-07, main session).** Eighteen on their
+defaults; O10 on the alternative (lists of page paths, as memkernel, below).
+Asked one by one: O9 (one breach per page, the first that applies), O6 (a
+missing `receipt_dirs` entry refuses with exit 5), O4 (the mapping pins
+memkernel `5b354b8`) and, after the external review of `fc148e9`, O10. The main session checked on 2026-12-07 that
 memkernel's `origin/main` has moved to `56be038` and that
 `git diff 5b354b8 56be038 -- eval/lifecycle-suite/memkernel_ops.py
 tests/integration/test_lifecycle_corrections_governed.py` is empty, so the
-pin loses nothing; US1 records it. The other sixteen were taken as written.
+pin loses nothing; US1 records it. The other fifteen were taken as written.
 
 1. **O1 — The phase structure and S4's place.** Default: six phases: US1 (S1)
    the mapping, pause; US2 (S4) the close sentence; US3 (S2, S3) the function
@@ -603,11 +609,14 @@ pin loses nothing; US1 records it. The other sixteen were taken as written.
    no_approval), confirmed against memkernel by US1. Alternative: every
    failing reason listed. Pitch: silent (finding 1's line order suggests a
    chain).
-10. **O10 — JSON types of the shared names.** Default: `landed`, `approved`,
-    `unreviewed_drafts`, `superseded`, `lint_violations` integers;
-    `breaches` a list of `{page, reason}`; US1 records memkernel's types and
-    a difference goes to you at the pause. Alternative: lists of pages for
-    the class names. Pitch: "Totals" (The result), D10.
+10. **O10 — JSON types of the shared names.** Draft default: integers.
+    **Decided (owner, 2026-12-07): lists, as memkernel**: `landed`,
+    `approved` and `unreviewed_drafts` are sorted lists of page paths, as
+    memkernel's `gate()` returns them (`memkernel_ops.py` at `5b354b8`:
+    `landed = []`, `approved: list[str] = []`); `superseded` takes the same
+    shape; `breaches` a list of `{page, reason}`; `lint_violations` an
+    integer; counts by breach kind stay in `counts`. US1 records memkernel's
+    types at the pin beside these. Pitch: "Totals" (The result), D10.
 11. **O11 — What `lint_violations` counts.** Default: structural violations
     (`LintResult.violations`), not audit errors, which fail lint only under
     `--strict`. Alternative: both. Pitch: "lint count ── api.lint(paths)".

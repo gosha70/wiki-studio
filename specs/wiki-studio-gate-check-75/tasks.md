@@ -83,7 +83,7 @@
 
 **Checkpoint US4** — verify before continuing:
 - [ ] `git status --porcelain` (this phase's changes) lists only `CHANGELOG.md`, `docs/knowledge-contract.md`, `tests/test_gate_check.py` and `eval/composition/design.md` (besides the driver's `hill.json`)
-- [ ] `git diff -- CHANGELOG.md` has no removed line and no added `## [` line; `git diff -U0 -- eval/composition/design.md` hunks lie within lines 1-10
+- [ ] `git diff -- CHANGELOG.md` has no removed line and no added `## [` line; `git diff -U0 -- eval/composition/design.md`: the diff adds lines only inside the status paragraph (the paragraph that begins `**Status: design only.**`, lines 3-8 of the old file) and changes no other line
 - [ ] The section's signature equals `api.gate_check`'s (read, not run); the closing-keyword grep finds nothing in the changed lines
 - [ ] Full gate green
 
