@@ -1,13 +1,14 @@
 {
   "pitch_id": "75-gate-check-alignment",
   "cycle": "14",
-  "updated_at": "2026-12-07T02:26:33Z",
+  "updated_at": "2026-12-08T04:33:23Z",
   "scopes": [
     {
       "id": "S1",
       "name": "The mapping, reviewed before code, ~2.5-3.5h plus the owner's review",
-      "status": "uphill",
-      "last_updated": "2026-12-07T02:26:33Z"
+      "status": "downhill",
+      "last_updated": "2026-12-08T04:33:23Z",
+      "note": "auto-build: phase 1 started"
     },
     {
       "id": "S2",
