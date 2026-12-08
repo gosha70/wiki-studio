@@ -494,6 +494,11 @@ markers pause after US1 and US6); `build.max_turns: 120`;
   export with and without `receipt_dirs`, the promoted update and the hand
   edit after approval, superseded pages, the baseline, legacy and managed
   wikis, the errors.
+- **Hand-written records** (US3): only the cases the real path cannot
+  produce: the corrupt, `committing`, incomplete and malformed receipts; a
+  receipt with no archive path and one with two (`no_plan_path`); a
+  `receipt.json` that is a directory and an `.applied` that is a file
+  (`unreadable`); the symlinked `.applied`.
 - **Agreement with the writer** (US3): the delta rule against what
   `promoter.py` wrote, on the real path.
 - **memkernel's tested cases** (US3): four of six reproduced with
