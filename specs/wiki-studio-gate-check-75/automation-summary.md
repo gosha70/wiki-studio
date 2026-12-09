@@ -17,3 +17,6 @@ approved-by: gosha70 2026-12-08
 
 ### Phase 2 complete — US2: The close condition's draft sentence (S4) (2026-12-09T02:52:39Z)
 Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-2.md).
+
+### Phase 3 complete — US3: The function and its tests (S2, S3) (2026-12-09T02:59:55Z)
+Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-3.md).
