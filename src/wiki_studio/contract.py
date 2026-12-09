@@ -87,6 +87,8 @@ APPROVAL_FORMAT_VERSION = 1
 FINDINGS_FORMAT_VERSION = 1
 # The nightly report's JSON form (FR-002); advertised in ``FORMATS`` only when it ships (FR-033).
 NIGHTLY_FORMAT_VERSION = 1
+# The gate-record check's JSON form (``api.gate_check``); advertised in ``FORMATS`` only when it ships.
+GATE_CHECK_FORMAT_VERSION = 1
 FORMATS: Mapping[str, int] = MappingProxyType(
     {
         "patch_set": PATCH_SET_FORMAT_VERSION,

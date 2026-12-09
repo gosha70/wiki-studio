@@ -1,7 +1,7 @@
 {
   "pitch_id": "75-gate-check-alignment",
   "cycle": "14",
-  "updated_at": "2026-12-09T02:46:32Z",
+  "updated_at": "2026-12-09T02:52:41Z",
   "scopes": [
     {
       "id": "S1",
@@ -13,14 +13,16 @@
     {
       "id": "S2",
       "name": "The library function and its contract section, ~4.5-7h",
-      "status": "uphill",
-      "last_updated": "2026-12-07T02:26:33Z"
+      "status": "downhill",
+      "last_updated": "2026-12-09T02:52:41Z",
+      "note": "auto-build: phase 3 started"
     },
     {
       "id": "S3",
       "name": "Its tests on the real promote and approve path, ~4-5.5h",
-      "status": "uphill",
-      "last_updated": "2026-12-07T02:26:33Z"
+      "status": "downhill",
+      "last_updated": "2026-12-09T02:52:41Z",
+      "note": "auto-build: phase 3 started"
     },
     {
       "id": "S4",
