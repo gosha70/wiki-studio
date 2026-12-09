@@ -14,3 +14,6 @@ To resume: append a line 'approved-by: <name> <date>' below, then run:
 
 <!-- checkpoint-after-phase: 1 -->
 approved-by: gosha70 2026-12-08
+
+### Phase 2 complete — US2: The close condition's draft sentence (S4) (2026-12-09T02:52:39Z)
+Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-2.md).
