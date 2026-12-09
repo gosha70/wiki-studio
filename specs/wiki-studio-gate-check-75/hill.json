@@ -1,7 +1,7 @@
 {
   "pitch_id": "75-gate-check-alignment",
   "cycle": "14",
-  "updated_at": "2026-12-08T04:46:36Z",
+  "updated_at": "2026-12-09T02:46:32Z",
   "scopes": [
     {
       "id": "S1",
@@ -25,8 +25,9 @@
     {
       "id": "S4",
       "name": "The close condition's draft sentence and the design's status line, ~1h",
-      "status": "uphill",
-      "last_updated": "2026-12-07T02:26:33Z"
+      "status": "downhill",
+      "last_updated": "2026-12-09T02:46:32Z",
+      "note": "auto-build: phase 2 started"
     },
     {
       "id": "S5",
