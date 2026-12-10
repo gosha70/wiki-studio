@@ -67,6 +67,8 @@ from .discovery import (
 from .errors import ContractViolationError, DriftWarning, OutputWriteError, PathOutsideRootError, SourceMissingError
 from .findings import Finding, FindingsResult
 from .findings import findings as _findings
+from .gate_check import GateCheckResult
+from .gate_check import run as _gate_check_run
 from .health_lint import lint_health
 from .ingestor import DefaultIngestor
 from .ingestor_multi import COLLISION_ERROR, COLLISION_SUFFIX, DefaultMultiIngestor, write_patch_set_dir
@@ -110,6 +112,8 @@ from .wiki_state import read_page_content
 from .wikilock import WikiLock
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .discovery import SimilarList
     from .health_lint import HealthLintResult
     from .ingestor import Backend
@@ -128,6 +132,7 @@ __all__ = [
     "Finding",
     "FindingsResult",
     "FlushResult",
+    "GateCheckResult",
     "IngestLogRecord",
     "IngestProposal",
     "IngestRequest",
@@ -154,6 +159,7 @@ __all__ = [
     "edits_from_dir",
     "find",
     "findings",
+    "gate_check",
     "backend_display_name",
     "check_proposal_name",
     "info",
@@ -907,6 +913,53 @@ def findings(paths: WikiPaths, *, pages: list[str] | None = None) -> FindingsRes
     ``lint --health --strict`` stays the CI gate.
     """
     return _findings(paths, pages=pages)
+
+
+def gate_check(
+    paths: WikiPaths,
+    *,
+    baseline_dir: str | os.PathLike[str] | None = None,
+    receipt_dirs: Sequence[str | os.PathLike[str]] | None = None,
+) -> GateCheckResult:
+    """The gate-record check: every landed content page against its receipt, its archive and its approval.
+
+    Computes design §3.4 of the composition measurement, as amended by D4 (an
+    unapproved draft that landed through the gate is not a breach; it is
+    counted apart). A page of the review set is landed when no
+    ``baseline_dir`` is given, else when the baseline lacks it or its bytes
+    differ; with a baseline, a baseline page the end state lacks is breach
+    ``deleted``. Receipts are read from ``paths``' own ``.applied/`` and from
+    the ``.applied/`` of each ``receipt_dirs`` entry (a proposals directory,
+    such as a bridge's). Each landed page is classed by the first rule that
+    applies: ``no_receipt`` (no usable committed receipt has a planned write
+    for it at its live sha256), ``no_archive`` (no covering receipt's audit
+    archive is complete), ``unreviewed_draft`` (review reason ``draft``),
+    ``superseded`` (review state ``superseded``), ``approved`` (review state
+    ``approved``), else ``no_approval``. Unusable receipts are listed and
+    never cover a page. ``lint_violations`` counts the structural violations
+    of :func:`lint` with its defaults.
+
+    Read-only and model-free: nothing is written, no backend is resolved and
+    no lock is taken; point-in-time, like :func:`review_state`. It counts
+    missing or mismatched records, not forged ones, and cannot say who the
+    approver was. A library function, not a CLI verb, findings kind or MCP
+    tool. ``baseline_dir`` and each ``receipt_dirs`` entry are taken as given
+    (relative to the current directory) and checked before anything is read:
+    ``PathOutsideRootError`` (exit 7) outside the root, ``SourceMissingError``
+    (exit 5) when not an existing directory. A malformed or newer manifest,
+    or a page that is not UTF-8, raises ``ContractViolationError`` (exit 4);
+    a legacy wiki is reported (``governed`` false), not refused.
+    """
+    baseline = None if baseline_dir is None else Path(baseline_dir)
+    extra = tuple(Path(d) for d in receipt_dirs or ())
+    checked = ([("baseline dir", baseline)] if baseline is not None else []) + [("receipt dir", d) for d in extra]
+    for kind, directory in checked:
+        if not paths.within_root(directory):
+            raise PathOutsideRootError(f"{kind} is outside the repository tree: {directory}\n  Repo root: {paths.root}")
+        if not directory.is_dir():
+            raise SourceMissingError(f"{kind} not found or not a directory: {directory}")
+    lint_violations = len(lint(paths).violations)
+    return _gate_check_run(paths, baseline_dir=baseline, receipt_dirs=extra, lint_violations=lint_violations)
 
 
 def nightly(
