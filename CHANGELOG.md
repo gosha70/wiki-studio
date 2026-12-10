@@ -21,6 +21,18 @@ uses [Semantic Versioning](https://semver.org/).
   of 13 tries and in 1 of the 3 `supersedes` tries; a ruling that only moves
   where something lives shares few words with the page it replaces and is
   likely missed.
+- The gate-record check, `api.gate_check(paths, *, baseline_dir=None,
+  receipt_dirs=None)` (issue 75): every landed content page of a wiki is
+  checked against its committed receipt, its audit archive and an approved
+  review state at its live sha256 (design §3.4 of
+  `eval/composition/design.md`). An unapproved draft that landed through the
+  gate is counted apart as an unreviewed draft, not as a breach; breaches are
+  reported by kind (`no_receipt`, `no_archive`, `no_approval`, `deleted`),
+  and `as_dict()` is a JSON object with `gate_check_version: 1`. It is
+  read-only, model-free and takes no lock. It is a library function, not a
+  CLI verb, findings kind or MCP tool. See
+  [Gate check](https://github.com/gosha70/wiki-studio/blob/main/docs/knowledge-contract.md#gate-check)
+  in the contract page.
 
 ### Changed
 

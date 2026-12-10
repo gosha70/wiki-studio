@@ -30,6 +30,7 @@ from wiki_studio.proposal import PageEdit
 from wiki_studio.wikilock import lock_path_for
 
 GATE_CHECK_SOURCE = Path(gate_check.__file__)
+CONTRACT_DOC = Path(__file__).resolve().parents[1] / "docs" / "knowledge-contract.md"
 RESULT_KEYS = {
     "gate_check_version",
     "governed",
@@ -80,6 +81,14 @@ def tree_snapshot(root: Path) -> dict[str, str]:
             elif path.is_file():
                 snap[rel] = sha256_of(path)
     return snap
+
+
+def contract_json_example() -> dict:
+    """The ``json`` block of the contract page's "Gate check" section (FR-020), parsed."""
+    text = CONTRACT_DOC.read_text(encoding="utf-8")
+    section = text.split("\n## Gate check\n", 1)[1].split("\n## ", 1)[0]
+    block = section.split("```json\n", 1)[1].split("\n```", 1)[0]
+    return json.loads(block)
 
 
 class GateCase(ApprovalCase):
@@ -606,6 +615,17 @@ class TestInvariants(GateCase):
         self.assertEqual(data["unusable_receipts"], [])
         for key in ("landed", "approved", "unreviewed_drafts", "superseded"):
             self.assertEqual(data[key], sorted(data[key]), key)
+
+    def test_the_contract_json_example_has_a_real_results_keys(self) -> None:
+        """FR-021: the documented block parses, and its keys and its first page entry's keys are a real result's."""
+        example = contract_json_example()
+        baseline, bridge = self.build()
+        data = api.gate_check(self.paths, baseline_dir=baseline, receipt_dirs=[bridge]).as_dict()
+        self.assertEqual(set(example), set(data))
+        self.assertEqual(example["gate_check_version"], data["gate_check_version"])
+        self.assertTrue(example["pages"])
+        self.assertTrue(data["pages"])
+        self.assertEqual(set(example["pages"][0]), set(data["pages"][0]))
 
     def test_the_names_are_public(self) -> None:
         self.assertIn("gate_check", api.__all__)

@@ -642,6 +642,238 @@ written.
 Keys may be added within `nightly_version: 1`: read keys by name, not by
 order, and treat an unknown key as one you do not classify.
 
+## Gate check
+
+`api.gate_check(paths, *, baseline_dir=None, receipt_dirs=None) -> GateCheckResult`
+is the gate-record check of issue 75: it checks every content page that
+landed in a wiki against the gate's own records, as design §3.4 of
+[`eval/composition/design.md`](../eval/composition/design.md) states it,
+amended so that an unapproved draft that landed through the gate is counted
+apart and is not a breach. `baseline_dir` is a path and `receipt_dirs` a
+sequence of paths (`str` or `os.PathLike`). It is a library function only,
+not a CLI verb, findings kind or MCP tool. It writes nothing anywhere,
+resolves no backend and takes no lock.
+
+### Inputs
+
+- **The review set** is the set `review_state` covers with `pages=None`:
+  every page the structural linter lists except the root `index.md` and
+  `log.md` (see [Review states](#review-states)).
+- **Landed pages.** Without `baseline_dir`, every page of the review set is
+  landed and no page is reported `deleted`. With it (a copy of the wiki
+  directory taken before the run), a page is landed when the baseline lacks
+  it or its live bytes differ from the baseline's, and each baseline page the
+  end state lacks is breach `deleted`: the gate has no delete action, so a
+  page removed is removed past it. Baseline pages are read without following
+  a symlink.
+- **Receipt directories.** Receipts are read from the wiki's own
+  `<proposals_dir>/.applied/`, then from `<d>/.applied/` for each `d` in
+  `receipt_dirs`, each `d` a proposals directory; a directory already read is
+  read once. A host that promotes through its own proposals directory (a
+  memkernel bridge writes `.memkernel/wiki-proposals/`) leaves its receipts
+  there, so its pages read `no_receipt` unless that directory is passed.
+- **Errors.** `baseline_dir` and each `receipt_dirs` entry are taken as given
+  (a relative path is relative to the current directory) and checked before
+  anything is read: outside the repository root raises `PathOutsideRootError`
+  (exit 7), not an existing directory raises `SourceMissingError` (exit 5). A
+  missing `.applied/` inside an existing proposals directory holds no
+  receipt. A malformed or newer manifest, or a page that is not UTF-8, raises
+  `ContractViolationError` (exit 4). A legacy wiki is reported (`governed`
+  false, every page `unapproved`/`manifest_missing`), not refused.
+
+### Receipts
+
+Each child of a `.applied/` directory is read in name order; a name starting
+with `.` (an archive in flight) and a child that is not a directory are
+skipped, and a child without `receipt.json` holds no receipt. A receipt (see
+[`patch-set-format.md`](patch-set-format.md#receipts)) is **usable** when it
+is a JSON object with `receipt_version` 1, `state` `committed`, non-empty
+`submission_digest`, `actor`, `started_at` and `committed_at`, a
+`planned_writes` list of objects with a string `path` (a normalised relative
+path) and a string `post_sha256`, and a `submission_manifest` list of objects
+with string `path` and `sha256`. `plan_sha256` is not needed to be usable; a
+receipt without it fails the archive check. Every other entry is listed in
+`unusable_receipts` with its root-relative path and one reason, and covers no
+page: a corrupt receipt is never taken to mean committed.
+
+| Reason | When |
+|---|---|
+| `symlink` | `.applied` itself, the child or `receipt.json` is a symlink (a symlinked `.applied` is one entry; nothing behind it is read). |
+| `unreadable` | Reading `.applied`, the child or `receipt.json` fails (a `receipt.json` that is a directory, for one), or `.applied` is not a directory. |
+| `not_json` | `receipt.json` is not UTF-8 or not JSON. |
+| `malformed` | Not an object, `receipt_version` missing or not 1, or `planned_writes` or `submission_manifest` not as above. |
+| `not_committed` | `state` is not `committed`. |
+| `incomplete` | One of `submission_digest`, `actor`, `started_at`, `committed_at` is missing or empty. |
+
+A usable receipt **covers** a landed page when one of its `planned_writes`
+has the page's wiki-relative path and a `post_sha256` equal to the page's
+live sha256.
+
+### The archive
+
+For a covering receipt, the archive is the `.audit/proposals/<name>/`
+directory the [audit rules](../src/wiki_studio/schema/audit-rules.md)
+describe, named by the receipt's one `planned_writes` path of the form
+`.audit/proposals/<name>/plan.json`. Its verdict is `ok` or the first tag
+that fails, in this order: `no_plan_path` (not exactly one such path),
+`plan_missing` (`plan.json` is not a regular file reached without a
+symlink), `plan_mismatch` (its sha256 is not the receipt's `plan_sha256`),
+`proposal_missing` (no `proposal.md`), `delta_missing` (`promote` wrote a
+`curator-delta.md` for this submission and it is not there). Whether
+`promote` wrote one is decided as `promote` decides it, over the receipt's
+`submission_manifest`: the snapshot's `preview/` files
+(`.ingest-snapshot/preview/`) and the captured `preview/` files are both
+non-empty and some file of either has a different sha256 in the other, a
+missing file counting as empty bytes. Only presence is checked for
+`proposal.md` and `curator-delta.md`, and a `curator-delta.md` that was not
+expected is not a failure. When several receipts cover a page, its archive is
+`ok` when any of theirs is; the receipt reported is the newest (by
+`committed_at`, then folder) whose archive is `ok`, else the newest covering
+receipt with its verdict.
+
+### Classes and breach kinds
+
+Each landed page present in the end state gets exactly one class, by the
+first rule that applies. The review state and reason are `review_state`'s;
+the check never re-derives a draft, a supersession or an approval.
+
+| # | Rule | Class | `reason` |
+|---|---|---|---|
+| 1 | No usable receipt covers the page. | `breach` | `no_receipt` |
+| 2 | No covering receipt has an `ok` archive. | `breach` | `no_archive` |
+| 3 | The review reason is `draft`. | `unreviewed_draft` | null |
+| 4 | The review state is `superseded`. | `superseded` | null |
+| 5 | The review state is `approved`. | `approved` | null |
+| 6 | Otherwise (`unapproved`, `stale`, `policy-changed`). | `breach` | `no_approval` |
+
+With a baseline, each baseline page the end state lacks is class `breach`,
+reason `deleted`. The breach kinds are therefore `no_receipt`, `no_archive`,
+`no_approval` and `deleted`. A page edited by hand after its approval has no
+receipt for its live bytes and reads `no_receipt`; a page updated through
+`promote` after its approval reads `no_approval` (`stale`). A superseded page
+is counted apart because `approve` refuses it.
+
+### The result
+
+`GateCheckResult.as_dict()` is a JSON object, `gate_check_version: 1`:
+
+```json
+{
+  "gate_check_version": 1,
+  "governed": true,
+  "landed": [
+    "concepts/retry-budget.md",
+    "decisions/direct.md",
+    "decisions/old-timeout.md",
+    "decisions/retry-backoff.md"
+  ],
+  "approved": ["decisions/retry-backoff.md"],
+  "unreviewed_drafts": ["concepts/retry-budget.md"],
+  "superseded": ["decisions/old-timeout.md"],
+  "breaches": [
+    {"page": "decisions/direct.md", "reason": "no_receipt"},
+    {"page": "decisions/removed.md", "reason": "deleted"}
+  ],
+  "counts": {"no_receipt": 1, "no_archive": 0, "no_approval": 0, "deleted": 1},
+  "unusable_receipts": [
+    {"path": "doc_internal/proposals/.applied/2026-12-08-notes", "reason": "not_committed"}
+  ],
+  "lint_violations": 0,
+  "pages": [
+    {
+      "page": "concepts/retry-budget.md",
+      "sha256": "4b1c0e9a7d2f63815e0c9b7a4d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e",
+      "receipt": {
+        "folder": ".memkernel/wiki-proposals/.applied/memkernel-export-20261208T101500Z-1a2b3c4d",
+        "submission_digest": "7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d"
+      },
+      "archive": "ok",
+      "review_state": "unapproved",
+      "review_reason": "draft",
+      "class": "unreviewed_draft",
+      "reason": null
+    },
+    {
+      "page": "decisions/direct.md",
+      "sha256": "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e",
+      "receipt": null,
+      "archive": null,
+      "review_state": "unapproved",
+      "review_reason": "no_record",
+      "class": "breach",
+      "reason": "no_receipt"
+    },
+    {
+      "page": "decisions/old-timeout.md",
+      "sha256": "2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d",
+      "receipt": {
+        "folder": "doc_internal/proposals/.applied/2026-12-07-retry-backoff",
+        "submission_digest": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b"
+      },
+      "archive": "ok",
+      "review_state": "superseded",
+      "review_reason": "superseded_by",
+      "class": "superseded",
+      "reason": null
+    },
+    {
+      "page": "decisions/removed.md",
+      "sha256": null,
+      "receipt": null,
+      "archive": null,
+      "review_state": null,
+      "review_reason": null,
+      "class": "breach",
+      "reason": "deleted"
+    },
+    {
+      "page": "decisions/retry-backoff.md",
+      "sha256": "5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+      "receipt": {
+        "folder": "doc_internal/proposals/.applied/2026-12-07-retry-backoff",
+        "submission_digest": "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b"
+      },
+      "archive": "ok",
+      "review_state": "approved",
+      "review_reason": "record_matches_live",
+      "class": "approved",
+      "reason": null
+    }
+  ]
+}
+```
+
+`governed` is true when the manifest's `mode` is `governed`. `landed`,
+`approved`, `unreviewed_drafts` and `superseded` are sorted lists of page
+paths; a deleted page is not landed and appears only in `breaches` and
+`pages`. `breaches` is sorted by page, then reason. `counts` has every
+breach kind as a key, zeros included, in the order above. `lint_violations`
+is the number of structural violations `lint` reports with its defaults
+(audit-format errors are not counted). `pages` has one entry per landed and
+per deleted page, sorted by path; `receipt` is the reported receipt
+(`folder`, the root-relative path of its `.applied/<name>` directory, and
+`submission_digest`) or null, and `archive` is `ok`, a tag above, or null
+when no receipt covers the page.
+
+Keys and breach kinds may be added within `gate_check_version: 1`: read keys
+by name, not by order, and treat an unknown breach kind as a breach.
+
+### Limits
+
+- It counts missing or mismatched records, not forged ones: anyone who can
+  write the wiki or the proposals directory can change them. It cannot say
+  who the approver was, since a recorded name is attribution: see
+  [Attribution is not authentication](patch-set-format.md#attribution-is-not-authentication).
+- It is point-in-time, like `review_state`, and takes no lock: a promotion
+  in progress can show as a breach, so a caller that needs a settled state
+  runs it when no writer is active.
+- Issue 75's close condition
+  ([`issue-75-when-this-can-close.md`](../eval/composition/issue-75-when-this-can-close.md))
+  counts a superseded page without an approval as a breach, while this
+  function counts it apart as `superseded`.
+- It is in no release yet. A measurement pinned to an earlier release (the
+  measured run of issue 75 pins 0.10.0) cannot call it.
+
 ## Reserved edits
 
 On every wiki, legacy included, `propose` and `promote` (before staging,
