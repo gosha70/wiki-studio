@@ -29,3 +29,6 @@ Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-pha
 
 ### Phase 5 complete — US5: The `info` advertisement and the layout line (S5) (2026-12-10T14:10:30Z)
 Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-5.md).
+
+### Phase 6 complete — US6: The owner texts (S6) (2026-12-10T14:16:45Z)
+Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-6.md).
