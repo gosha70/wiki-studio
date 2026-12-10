@@ -1,7 +1,7 @@
 {
   "pitch_id": "75-gate-check-alignment",
   "cycle": "14",
-  "updated_at": "2026-12-10T03:46:41Z",
+  "updated_at": "2026-12-10T14:10:30Z",
   "scopes": [
     {
       "id": "S1",
@@ -34,9 +34,9 @@
     {
       "id": "S5",
       "name": "The `info` advertisement and the layout line, ~1-1.5h",
-      "status": "downhill",
-      "last_updated": "2026-12-10T03:46:41Z",
-      "note": "auto-build: phase 5 started"
+      "status": "done",
+      "last_updated": "2026-12-10T14:10:30Z",
+      "note": "auto-build: phase 5 landed 55087f8"
     },
     {
       "id": "S6",
