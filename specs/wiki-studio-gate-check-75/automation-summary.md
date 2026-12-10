@@ -26,3 +26,6 @@ Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-pha
 
 ### Phase 4 complete — US4: The CHANGELOG entry, the contract section and the design's status line (S2, S4) (2026-12-10T03:46:39Z)
 Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-4.md).
+
+### Phase 5 complete — US5: The `info` advertisement and the layout line (S5) (2026-12-10T14:10:30Z)
+Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-5.md).
