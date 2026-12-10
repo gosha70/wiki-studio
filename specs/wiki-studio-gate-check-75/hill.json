@@ -1,7 +1,7 @@
 {
   "pitch_id": "75-gate-check-alignment",
   "cycle": "14",
-  "updated_at": "2026-12-10T14:10:30Z",
+  "updated_at": "2026-12-10T14:10:32Z",
   "scopes": [
     {
       "id": "S1",
@@ -41,8 +41,9 @@
     {
       "id": "S6",
       "name": "The owner texts, ~0.5-1h",
-      "status": "uphill",
-      "last_updated": "2026-12-07T02:26:33Z"
+      "status": "downhill",
+      "last_updated": "2026-12-10T14:10:32Z",
+      "note": "auto-build: phase 6 started"
     }
   ]
 }
