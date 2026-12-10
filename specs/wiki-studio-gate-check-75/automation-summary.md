@@ -23,3 +23,6 @@ Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-pha
 
 ### Phase 3 complete — US3: The function and its tests (S2, S3) (2026-12-10T03:38:19Z)
 Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-3.md).
+
+### Phase 4 complete — US4: The CHANGELOG entry, the contract section and the design's status line (S2, S4) (2026-12-10T03:46:39Z)
+Review: PASS (see specs/wiki-studio-gate-check-75/collaboration/build-review-phase-4.md).
