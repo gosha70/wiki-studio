@@ -115,8 +115,8 @@ string key `schema` is still `project` when `<wiki>/schema/` exists and
 |---|---|
 | `package_version` | The installed wiki-studio version. |
 | `schema_contract` | `id`, `version` (the manifest's, else this package's), `source`, `fingerprint` (current), `declared_fingerprint` (the manifest's, or `null`), `drift`. |
-| `formats` | `patch_set: 1`, `receipt: 1`, `ingest_log: 1`, `approval: 1`, `findings: 1`, `nightly: 1` (from 0.10.0). |
-| `capabilities` | `wiki-lock`, `receipts`, `base-revision`, `root-manifest`, `page-id`, `attribution`, `approval-record`, `superseded-by`, `findings`, `ranked-discovery`, `context-budget` (the last two from 0.8.0), `nightly` (from 0.10.0). |
+| `formats` | `patch_set: 1`, `receipt: 1`, `ingest_log: 1`, `approval: 1`, `findings: 1`, `nightly: 1` (from 0.10.0), `gate_check: 1`. |
+| `capabilities` | `wiki-lock`, `receipts`, `base-revision`, `root-manifest`, `page-id`, `attribution`, `approval-record`, `superseded-by`, `findings`, `ranked-discovery`, `context-budget` (the last two from 0.8.0), `nightly` (from 0.10.0), `gate-check`. |
 | `manifest` | Present: `state`, `manifest_version`, `wiki_id`, `policy`, `mode` (`governed` or `managed`). Missing: `state`, `mode: legacy` and an `instruction` to run `wiki-studio init`. |
 | `discovery` | From 0.8.0: `fts5`, `sqlite_version`, `fts5_reason`, `default_ranker`, `default_ranker_source`, `ranker_config_hash`, `cache`. See [Discovery](#discovery). |
 
