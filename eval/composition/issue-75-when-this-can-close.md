@@ -1,8 +1,9 @@
 <!-- Replacement for the "When this can close" section of
-gosha70/wiki-studio#75 (wiki-studio-memkernel-gate-150 FR-009). Not edited
-into the issue by the build: the owner replaces the section. The first
-paragraph is the issue's existing condition, unchanged; the two numbered
-requirements are added. -->
+gosha70/wiki-studio#75 (wiki-studio-memkernel-gate-150 FR-009, and
+wiki-studio-gate-check-75 FR-009 for requirement 2's draft sentence). Not
+edited into the issue by the build: the owner replaces the issue's section
+with this text. The first paragraph is the issue's existing condition,
+unchanged; the two numbered requirements are added. -->
 
 ## When this can close
 
@@ -24,6 +25,8 @@ The published report must also contain:
    arm landed has a committed receipt, an approval record for its live
    sha256 and a `review_state` of `approved` whose `approved_sha256` equals
    the page's end-state sha256. A page missing any of these is a gate breach,
-   and the breach count is reported as part of the arm's result
+   and the breach count is reported as part of the arm's result. An unapproved
+   draft that landed through the gate is not a breach; it is counted apart as
+   an unreviewed draft. A report may count by a stricter rule if it says so.
    ([`eval/composition/design.md`](https://github.com/gosha70/wiki-studio/blob/main/eval/composition/design.md)
    §3.4).

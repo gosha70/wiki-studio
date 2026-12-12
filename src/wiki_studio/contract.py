@@ -87,6 +87,8 @@ APPROVAL_FORMAT_VERSION = 1
 FINDINGS_FORMAT_VERSION = 1
 # The nightly report's JSON form (FR-002); advertised in ``FORMATS`` only when it ships (FR-033).
 NIGHTLY_FORMAT_VERSION = 1
+# The gate-record check's JSON form (``api.gate_check``); advertised in ``FORMATS`` only when it ships.
+GATE_CHECK_FORMAT_VERSION = 1
 FORMATS: Mapping[str, int] = MappingProxyType(
     {
         "patch_set": PATCH_SET_FORMAT_VERSION,
@@ -95,6 +97,7 @@ FORMATS: Mapping[str, int] = MappingProxyType(
         "approval": APPROVAL_FORMAT_VERSION,
         "findings": FINDINGS_FORMAT_VERSION,
         "nightly": NIGHTLY_FORMAT_VERSION,
+        "gate_check": GATE_CHECK_FORMAT_VERSION,
     }
 )
 CAPABILITY_WIKI_LOCK = "wiki-lock"
@@ -109,6 +112,7 @@ CAPABILITY_FINDINGS = "findings"
 CAPABILITY_RANKED_DISCOVERY = "ranked-discovery"
 CAPABILITY_CONTEXT_BUDGET = "context-budget"
 CAPABILITY_NIGHTLY = "nightly"
+CAPABILITY_GATE_CHECK = "gate-check"
 CAPABILITIES: tuple[str, ...] = (
     CAPABILITY_WIKI_LOCK,
     CAPABILITY_RECEIPTS,
@@ -122,6 +126,7 @@ CAPABILITIES: tuple[str, ...] = (
     CAPABILITY_RANKED_DISCOVERY,
     CAPABILITY_CONTEXT_BUDGET,
     CAPABILITY_NIGHTLY,
+    CAPABILITY_GATE_CHECK,
 )
 
 UPDATE_SCHEMA_COMMAND = "wiki-studio init --update-schema"

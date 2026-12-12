@@ -60,7 +60,15 @@ class TestApiInfo(ManifestCase):
         )
         self.assertEqual(
             dict(info.formats),
-            {"patch_set": 1, "receipt": 1, "ingest_log": 1, "approval": 1, "findings": 1, "nightly": 1},
+            {
+                "patch_set": 1,
+                "receipt": 1,
+                "ingest_log": 1,
+                "approval": 1,
+                "findings": 1,
+                "nightly": 1,
+                "gate_check": 1,
+            },
         )
         self.assertEqual(
             info.capabilities,
@@ -77,6 +85,7 @@ class TestApiInfo(ManifestCase):
                 "ranked-discovery",
                 "context-budget",
                 "nightly",
+                "gate-check",
             ),
         )
         self.assertEqual(
@@ -224,6 +233,12 @@ class TestAdvertisedContract(ManifestCase):
             "ranked-discovery": lambda: "ranker" in find_params and callable(discovery.fts5_available),
             "context-budget": lambda: "max_bytes" in find_params and "max_bytes" in query_params,
             "nightly": lambda: "nightly" in _VERBS and callable(api.nightly) and "nightly" in data["formats"],
+            "gate-check": lambda: (
+                callable(api.gate_check)
+                and "gate_check" in data["formats"]
+                and "gate-check" not in _VERBS
+                and "gate_check" not in _VERBS
+            ),
         }
         for capability in CAPABILITIES:
             with self.subTest(capability):
