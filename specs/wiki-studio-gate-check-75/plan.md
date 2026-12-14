@@ -258,6 +258,12 @@ Each is recorded so the origin-alignment record at approval can cite it.
 11. **An owner change at the pause after US1** that changes a pinned rule
     amends the spec in the same main-session commit on the run branch (O16);
     cycle 13 had to fix a spec sentence on `main` by its own PR (#170).
+12. **A second private import, recorded at close-out (2026-12-11).**
+    `gate_check.py` imports `promoter._is_safe_relative_path` read-only, to
+    judge a receipt's `planned_writes` paths by the writer's own rule rather
+    than a copy (FR-011's "normalised relative path"). The spec named only
+    `review._read_nofollow` as a private import (FR-017). The external review
+    of PR #180 accepted it as fitting the plan's reuse-not-copy approach.
 
 Close target: none. Issue 75 stays open (D6); no PR, commit message or
 artifact names it after a closing keyword, and no other issue is closed.

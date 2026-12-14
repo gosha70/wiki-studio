@@ -1,7 +1,7 @@
 {
   "pitch_id": "75-gate-check-alignment",
   "cycle": "14",
-  "updated_at": "2026-12-10T14:16:45Z",
+  "updated_at": "2026-12-12T03:07:35Z",
   "scopes": [
     {
       "id": "S1",
@@ -21,15 +21,15 @@
       "id": "S3",
       "name": "Its tests on the real promote and approve path, ~4-5.5h",
       "status": "done",
-      "last_updated": "2026-12-09T02:59:56Z",
-      "note": "auto-build: phase 3 landed 7e3e768"
+      "last_updated": "2026-12-10T03:38:19Z",
+      "note": "auto-build: phase 3 landed 1ffa771 (second run; corrected at close-out: the first run's 7e3e768 reviewed the usage-limit-cut commit 1747578)"
     },
     {
       "id": "S4",
       "name": "The close condition's draft sentence and the design's status line, ~1h",
-      "status": "downhill",
-      "last_updated": "2026-12-09T02:46:32Z",
-      "note": "auto-build: phase 2 started"
+      "status": "done",
+      "last_updated": "2026-12-10T03:46:39Z",
+      "note": "auto-build: phase 4 landed cbf7181 (corrected at close-out: the driver left S4 at 'phase 2 started')"
     },
     {
       "id": "S5",
