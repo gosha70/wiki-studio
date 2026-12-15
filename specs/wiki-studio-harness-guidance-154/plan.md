@@ -350,6 +350,7 @@ def read_record(record: str | os.PathLike[str] | Mapping[str, Any], paths: WikiP
 def render_page(edit: HarnessEdit, page_id: str) -> str: ...
 def plan_guidance(edit: HarnessEdit, live: LivePage | None) -> GuidancePlan: ...
 def existing_proposal(proposal_dir: Path, plan: GuidancePlan, live: LivePage | None) -> GuidanceResult: ...
+    # OutputWriteError (6) when a receipt.json shows an interrupted promotion;
     # already_proposed, or OutputWriteError (6) when stale
 
 # src/wiki_studio/api.py (additive)
@@ -429,8 +430,11 @@ An update has the `update` (with `base_sha256`) and the log line with
 
 `api.propose_guidance`, in order: `read_record` (4, 5, 7); `read_page` of the
 page path (absent on `SourceMissingError`; 4, 7 propagate); `plan_guidance`
-(FR-005, FR-006: 4); `up_to_date` → return; `existing_proposal` when
-`<proposals_dir>/<name>` exists (`already_proposed`, or 6); `mkdtemp`,
+(FR-005, FR-006: 4); `existing_proposal` when `<proposals_dir>/<name>`
+exists (6 when it holds a `receipt.json`: an interrupted promotion, run
+`promote` on it again; otherwise `already_proposed`, or 6 when stale); with
+no such directory, `up_to_date` → return (FR-013: the directory is inspected
+before the live page is compared, after the second external review); `mkdtemp`,
 `propose` and `promote(dry_run=True, allow_out_of_repo=True)` into it (9), the
 `finally` removal; `propose` into `paths.proposals_dir`; read the page edit's
 `fact_warnings` from the new `plan.json`; return `proposed`.
@@ -586,6 +590,12 @@ breaker or the review fixes.
 stands, with O6 and O9 as changed after the external review of the
 uncommitted draft on `5443206`.
 
+**Decided (owner, 2026-12-15), after the second external review of
+`48c142f`:** O6 as changed again (rule (e)), accepting that a top-level
+`    ## x` line is refused; O20 on its default (markdown-it-py from the dev
+group as locked, the test failing if it is missing, no `pyproject.toml` or
+lock change).
+
 1. **O1 — The phase structure.** Default: five phases: US1 (S1) the record
    contract, pause; US2 (S2, S4) the module, the API, CHANGELOG and tests;
    US3 (S5, S4) the guide, rollback, README and their tests; US4 (S3) CLI,
@@ -616,7 +626,11 @@ uncommitted draft on `5443206`.
    line with a backtick after its opening run, (b) a line inside a fence
    indented less than the fence, (c) a fence on a list marker, (d) any other
    line starting an HTML tag (types 6 and 7). A fence indented under a
-   numbered step still passes (FR-004).
+   numbered step still passes (FR-004). Changed again after the second
+   external review (2026-12-15), which found H2 headings behind quote and
+   list markers: (e) a heading of level 1 or 2 or a `=`/`-` line at any
+   indent, checked again after each leading `>` or list marker is removed;
+   this also refuses a top-level indented `    ## x`.
    Alternative: escape (a backslash before `#`); or refuse only H2.
 7. **O7 — A live page with keys the render does not produce.** Default:
    refused (4), naming the keys (memkernel's included). Alternatives: keep
@@ -672,6 +686,15 @@ uncommitted draft on `5443206`.
     criterion; a closing keyword only when all are met (pitch S6).
     Alternative: the driver opens it (it names the origin issue whatever the
     criteria say).
+20. **O20 — The parser behind rule M's tests (added after the second
+    external review, 2026-12-15).** Default: `test_rule_m_parser_agrees`
+    imports `markdown_it` from the dev group as the lock has it today
+    (markdown-it-py 4.2.0, required by `rich`, which `pip-audit` requires),
+    and fails, never skips, when it is missing, so a lock change that drops
+    it is noticed; `pyproject.toml` and `poetry.lock` are not changed, so no
+    lock refresh runs inside the build. Alternative: declare `markdown-it-py`
+    in `[tool.poetry.group.dev.dependencies]` (a lock refresh, done by the
+    main session before the run).
 
 ### Ambiguities in the pitch (recorded, not resolved by adding scope)
 
