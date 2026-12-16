@@ -38,3 +38,6 @@ To resume: append a line 'approved-by: <name> <date>' below, then run:
 `scripts/auto-build-loop.sh wiki-studio-harness-guidance-154 --resume`
 
 <!-- checkpoint-after-phase: 5 -->
+
+### Phase 4 complete — US4: The CLI option, `info` and the layout line (S3) (2026-12-16T21:54:24Z)
+Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-4.md).
