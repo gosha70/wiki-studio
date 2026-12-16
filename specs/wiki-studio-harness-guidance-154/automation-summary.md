@@ -23,3 +23,6 @@ Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-rev
 
 ### Phase 4 complete — US4: The CLI option, `info` and the layout line (S3) (2026-12-16T21:23:30Z)
 Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-4.md).
+
+### Phase 5 complete — US5: The owner texts (S6) (2026-12-16T21:30:03Z)
+Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-5.md).
