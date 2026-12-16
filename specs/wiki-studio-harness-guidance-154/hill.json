@@ -1,7 +1,7 @@
 {
   "pitch_id": "154-harness-guidance-pages",
   "cycle": "15",
-  "updated_at": "2026-12-16T21:05:50Z",
+  "updated_at": "2026-12-16T21:18:03Z",
   "scopes": [
     {
       "id": "S1",
@@ -26,16 +26,16 @@
     {
       "id": "S4",
       "name": "The tests, ~4-5h",
-      "status": "downhill",
-      "last_updated": "2026-12-16T20:41:11Z",
-      "note": "auto-build: phase 2 started"
+      "status": "done",
+      "last_updated": "2026-12-16T21:18:03Z",
+      "note": "auto-build: phase 3 landed 23f776a"
     },
     {
       "id": "S5",
       "name": "The guide, the rollback procedure and CHANGELOG, ~2.5-3.5h",
-      "status": "downhill",
-      "last_updated": "2026-12-16T21:05:50Z",
-      "note": "auto-build: phase 3 started"
+      "status": "done",
+      "last_updated": "2026-12-16T21:18:03Z",
+      "note": "auto-build: phase 3 landed 23f776a"
     },
     {
       "id": "S6",
