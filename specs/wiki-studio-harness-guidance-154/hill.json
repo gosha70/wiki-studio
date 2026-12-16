@@ -1,7 +1,7 @@
 {
   "pitch_id": "154-harness-guidance-pages",
   "cycle": "15",
-  "updated_at": "2026-12-16T21:41:52Z",
+  "updated_at": "2026-12-16T21:54:24Z",
   "scopes": [
     {
       "id": "S1",
@@ -20,9 +20,9 @@
     {
       "id": "S3",
       "name": "The CLI option and the `info` advertisement, ~1.5-2h",
-      "status": "downhill",
-      "last_updated": "2026-12-16T21:41:52Z",
-      "note": "auto-build: phase 4 started"
+      "status": "done",
+      "last_updated": "2026-12-16T21:54:24Z",
+      "note": "auto-build: phase 4 landed bfb3e6e"
     },
     {
       "id": "S4",
