@@ -200,9 +200,9 @@ column says the text cannot be unsafe.
 
 The render puts every block after its own heading and a blank line, so a
 blank line closes every other open construct before the next heading. A
-record that passes these rules always renders a page with exactly five H2
-headings, in order: `## When to use this`, `## Steps`, `## Verification`,
-`## Related` and `## Evidence`.
+record that passes these rules is built to render a page with exactly five
+H2 headings, in order: `## When to use this`, `## Steps`, `## Verification`,
+`## Related` and `## Evidence`; the tests check it.
 
 ### Existing pages
 
@@ -247,8 +247,9 @@ dropped silently.
 page this path wrote carries its record's date. A create has no order to
 check. For an update:
 
-- When the live `last_reviewed` is not a `YYYY-MM-DD` calendar date, the
-  update is refused (exit 4): the order cannot be known.
+- When the live page has no `last_reviewed` key, or its value is not a
+  `YYYY-MM-DD` calendar date, the update is refused (exit 4): the order
+  cannot be known. The message names the missing key or the value.
 - When `accepted_on` is earlier than the live `last_reviewed`, the update is
   refused (exit 4) with the message "the page was last reviewed on
   <live date>, after this edit was accepted on <accepted_on>" and the remedy
