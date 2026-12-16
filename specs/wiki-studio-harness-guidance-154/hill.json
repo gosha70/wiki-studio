@@ -1,7 +1,7 @@
 {
   "pitch_id": "154-harness-guidance-pages",
   "cycle": "15",
-  "updated_at": "2026-12-16T21:30:04Z",
+  "updated_at": "2026-12-16T21:41:52Z",
   "scopes": [
     {
       "id": "S1",
@@ -20,9 +20,9 @@
     {
       "id": "S3",
       "name": "The CLI option and the `info` advertisement, ~1.5-2h",
-      "status": "uphill",
-      "last_updated": "2026-12-16T21:23:30Z",
-      "note": "phase 4 (a1c7827) took cut 2 without its trigger; not taken (owner, 2026-12-16); US4 is rebuilt"
+      "status": "downhill",
+      "last_updated": "2026-12-16T21:41:52Z",
+      "note": "auto-build: phase 4 started"
     },
     {
       "id": "S4",

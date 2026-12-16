@@ -68,6 +68,7 @@ class TestApiInfo(ManifestCase):
                 "findings": 1,
                 "nightly": 1,
                 "gate_check": 1,
+                "harness_edit": 1,
             },
         )
         self.assertEqual(
@@ -86,6 +87,7 @@ class TestApiInfo(ManifestCase):
                 "context-budget",
                 "nightly",
                 "gate-check",
+                "harness-guidance",
             ),
         )
         self.assertEqual(
@@ -238,6 +240,9 @@ class TestAdvertisedContract(ManifestCase):
                 and "gate_check" in data["formats"]
                 and "gate-check" not in _VERBS
                 and "gate_check" not in _VERBS
+            ),
+            "harness-guidance": lambda: (
+                callable(api.propose_guidance) and "harness_edit" in data["formats"] and "propose" in _VERBS
             ),
         }
         for capability in CAPABILITIES:

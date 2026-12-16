@@ -380,6 +380,28 @@ The call never promotes or approves, calls no model and takes no lock of its
 own. Its refusals are the exit codes of
 [Refusals and exit codes](#refusals-and-exit-codes); each writes nothing.
 
+### From the command line
+
+`propose --harness-edit` makes the same call, with `--by` as `by`:
+
+```sh
+wiki-studio propose --harness-edit <record.json>
+```
+
+For `proposed` and `already_proposed` the first line of stdout is the
+proposal directory, then `  <action> <page path>`; an update's fact-check
+lines follow on stderr, as `propose --from` prints them. For `up_to_date`
+stdout is empty. The state always goes to stderr as
+`harness-edit: <state> <page path>`, and the exit code is 0 in all three
+states. Its refusals:
+
+- `--promote`, `--name` or `--rationale` with `--harness-edit`: exit 4
+  before the record is read, nothing written. The path only proposes; the
+  proposal's name and rationale come from the record.
+- `--harness-edit` with `--from`, or neither of them: a usage error
+  (exit 2), as a missing `--from` is.
+- Every refusal of the call keeps its exit code (4, 5, 6, 7 or 9).
+
 ## What review means here
 
 **The review gate is the boundary between the proposal and `promote`.** It

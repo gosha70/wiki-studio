@@ -557,12 +557,23 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "the lines to append, one per line. Validated like ingest output; --promote applies it at once. "
         "The first line of output is the proposal directory. Each new page's most similar existing pages "
         f"of its type are printed to stderr as 'similar:' lines, a hint only ({ENV_SIMILAR_PAGES}=off turns "
-        "them off)."
+        "them off). --harness-edit FILE instead proposes the workflows/<slug>.md guidance page of one accepted "
+        "harness edit (the record of docs/harness-guidance.md, version 1): it never promotes or approves, "
+        "calls no model, and refuses --promote, --name and --rationale (exit 4); the state (proposed, "
+        "already_proposed, up_to_date) goes to stderr as 'harness-edit: <state> <page>'."
     )
     p_propose = sub.add_parser("propose", parents=[common], help=propose_help, description=propose_help)
-    p_propose.add_argument("--from", dest="source_dir", type=Path, required=True, help="Directory of files.")
+    propose_input = p_propose.add_mutually_exclusive_group(required=True)
+    propose_input.add_argument("--from", dest="source_dir", type=Path, help="Directory of files.")
+    propose_input.add_argument(
+        "--harness-edit",
+        dest="harness_edit",
+        metavar="FILE",
+        type=Path,
+        help="An accepted harness-edit record (JSON, version 1): propose its workflow guidance page.",
+    )
     p_propose.add_argument("--name", help="Proposal directory name (default: <date>-<time>-<from-dir-name>, unique).")
-    p_propose.add_argument("--rationale", default="", help="Why, recorded in plan.json and the audit archive.")
+    p_propose.add_argument("--rationale", default=None, help="Why, recorded in plan.json and the audit archive.")
     p_propose.add_argument("--promote", action="store_true", help="Promote the patch-set right after writing it.")
     p_propose.add_argument(
         "--allow-out-of-repo",
@@ -1047,10 +1058,45 @@ def _default_proposal_name(source_dir: Path, proposals_dir: Path | None = None) 
     return name
 
 
+def _do_propose_harness_edit(args: argparse.Namespace) -> int:
+    """The guidance page of one accepted harness edit, proposed only (never promoted or approved)."""
+    refused = [
+        flag
+        for flag, given in (
+            ("--promote", args.promote),
+            ("--name", args.name is not None),
+            ("--rationale", args.rationale is not None),
+        )
+        if given
+    ]
+    if refused:
+        raise ContractViolationError(
+            f"--harness-edit does not take {', '.join(refused)}: the path only proposes, under a name and "
+            "with a rationale taken from the record; promote the proposal yourself after reviewing it"
+        )
+    paths = _paths_from_args(args)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", DriftWarning)
+        warnings.simplefilter("always", discovery.DiscoveryWarning)
+        result = api.propose_guidance(args.harness_edit, paths, by=args.by)
+    for warning in caught:
+        if issubclass(warning.category, DriftWarning | discovery.DiscoveryWarning):
+            print(f"warning: {warning.message}", file=sys.stderr)
+    if result.proposal_dir is not None:
+        print(str(result.proposal_dir))
+        print(f"  {result.action} {result.page}")
+        _print_fact_warnings(result.proposal_dir)
+    print(f"harness-edit: {result.state} {result.page}", file=sys.stderr)
+    return 0
+
+
 def _do_propose(args: argparse.Namespace) -> int:
     """Patch-set from agent-written files (no backend); optionally promote it."""
+    if args.harness_edit is not None:
+        return _do_propose_harness_edit(args)
     paths = _paths_from_args(args)
-    edits = api.edits_from_dir(args.source_dir, paths, rationale=args.rationale)
+    rationale = args.rationale if args.rationale is not None else ""
+    edits = api.edits_from_dir(args.source_dir, paths, rationale=rationale)
     name = args.name or _default_proposal_name(args.source_dir, paths.proposals_dir)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", DriftWarning)
@@ -1061,7 +1107,7 @@ def _do_propose(args: argparse.Namespace) -> int:
             paths,
             name=name,
             source=str(args.source_dir),
-            rationale=args.rationale,
+            rationale=rationale,
             backend="cli",
             by=args.by,
             assign_page_ids=True,

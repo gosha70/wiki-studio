@@ -42,7 +42,10 @@ uses [Semantic Versioning](https://semver.org/).
   directory before the proposal exists. It never promotes or approves and
   calls no model; a human reviews the proposal and runs `promote`. The
   record format is wiki-studio's until the harness epic's patch schema
-  exists. See
+  exists. On the command line, `wiki-studio propose --harness-edit FILE`
+  makes the same call (`--promote`, `--name` and `--rationale` are refused
+  with it, exit 4); `info` advertises `formats.harness_edit: 1` and the
+  `harness-guidance` capability. See
   [Harness guidance pages](https://github.com/gosha70/wiki-studio/blob/main/docs/harness-guidance.md).
 
 ### Changed

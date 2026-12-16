@@ -646,8 +646,10 @@ page citing the edited file, the task and the evidence, checks it with lint
 and writes a proposal: a create, or an update guarded by the live page's
 sha256. It writes only that proposal; it never promotes, never approves and
 calls no model, so a human reviews the diff and runs `promote` (and
-`approve` on a governed wiki). The record format, the review steps and the
-rollback procedure are in [`docs/harness-guidance.md`](docs/harness-guidance.md).
+`approve` on a governed wiki). From the command line,
+`wiki-studio propose --harness-edit <record.json>` makes the same call. The
+record format, the review steps and the rollback procedure are in
+[`docs/harness-guidance.md`](docs/harness-guidance.md).
 
 The functions raise the exceptions in `wiki_studio.errors`; each carries the
 exit code the CLI would use. `backend` may be a name, `None` (resolution

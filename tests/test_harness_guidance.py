@@ -1,6 +1,6 @@
 # Copyright (c) 2026 EGOGE
 # SPDX-License-Identifier: Apache-2.0
-"""Issue 154 (US2, US3): ``api.propose_guidance``, ``wiki_studio.harness_guidance`` and the guide (FR-018, FR-022).
+"""Issue 154 (US2-US4): ``api.propose_guidance``, its module, the guide and the CLI (FR-018, FR-022, FR-026).
 
 The four review questions of the record contract are named tests: the
 fields (``test_record_field_rules`` and the file cases), unsafe text
@@ -14,8 +14,10 @@ the guide's rollback procedure runs the verbs it shows.
 from __future__ import annotations
 
 import ast
+import contextlib
 import hashlib
 import inspect
+import io
 import json
 import os
 import re
@@ -912,7 +914,9 @@ class TestVersionsAndRollback(GuidanceCase):
             "<proposal>": str(self.paths.proposals_dir / "harness-retry-skill-0123456789ab"),
             "<draft>": str(self.root / "rollback-draft"),
             "<slug>": "retry-skill",
+            "<record.json>": str(self.root / "record.json"),
         }
+        self.assertTrue(any("--harness-edit" in line for line in lines), "the guide shows the CLI form (US4)")
         parser = cli._build_arg_parser()
         for line in lines:
             with self.subTest(line=line):
@@ -928,6 +932,85 @@ class TestVersionsAndRollback(GuidanceCase):
         for block in guide_blocks("python"):
             ast.parse(block)
         self.assertNotIn("pip install", GUIDE.read_text(encoding="utf-8"))
+
+
+# ── the command line: propose --harness-edit (cases 26-28) ────
+
+
+class TestCommandLine(GuidanceCase):
+    """``wiki-studio propose --harness-edit FILE`` (FR-023, FR-026), run in-process against this fixture's root."""
+
+    def propose_cli(self, *argv: str) -> Any:
+        return run_cli("propose", *argv, "--root", str(self.root), cwd=self.root)
+
+    def test_promote_name_and_rationale_are_refused_before_the_record_is_read(self) -> None:
+        """Case 26: each refused flag exits 4 and writes nothing, even for a record file that does not exist."""
+        present = self.write_record(record())
+        missing = self.root / "missing.json"
+        for flags in (["--promote"], ["--name", "mine"], ["--rationale", "why"]):
+            for path in (present, missing):
+                with self.subTest(flags=flags, record=path.name):
+                    before = self.snapshot()
+                    result = self.propose_cli("--harness-edit", str(path), *flags)
+                    self.assertEqual(result.returncode, 4, result.stderr)
+                    self.assertIn(flags[0], result.stderr)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(self.snapshot(), before, "a refusal writes nothing")
+
+    def test_from_and_harness_edit_together_or_neither_is_a_usage_error(self) -> None:
+        """Case 27: argparse's mutually exclusive, required group: ``SystemExit`` 2, nothing written."""
+        path = self.write_record(record())
+        draft = self.root / "draft"
+        (draft / "concepts").mkdir(parents=True)
+        for argv in (["--from", str(draft), "--harness-edit", str(path)], []):
+            with self.subTest(argv=argv):
+                before = self.snapshot()
+                with (
+                    self.assertRaises(SystemExit) as ctx,
+                    contextlib.redirect_stderr(io.StringIO()),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    cli.main(["propose", *argv, "--root", str(self.root)])
+                self.assertEqual(ctx.exception.code, 2)
+                self.assertEqual(self.snapshot(), before)
+
+    def test_the_output_lines_and_the_three_states(self) -> None:
+        """Case 28: proposed, already_proposed, up_to_date; an update's fact-check lines; the same proposal."""
+        path = self.write_record(record())
+        first = self.propose_cli("--harness-edit", str(path))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        lines = first.stdout.splitlines()
+        proposal = Path(lines[0])
+        self.assertTrue((proposal / "plan.json").is_file())
+        self.assertTrue(proposal.name.startswith("harness-retry-skill-"), proposal.name)
+        self.assertEqual(lines[1], f"  create {PAGE}")
+        self.assertIn(f"harness-edit: proposed {PAGE}", first.stderr.splitlines())
+
+        again = self.propose_cli("--harness-edit", str(path))
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertEqual(again.stdout, first.stdout)
+        self.assertIn(f"harness-edit: already_proposed {PAGE}", again.stderr.splitlines())
+
+        api.promote(proposal, self.paths)
+        before = self.snapshot()
+        current = self.propose_cli("--harness-edit", str(path))
+        self.assertEqual(current.returncode, 0, current.stderr)
+        self.assertEqual(current.stdout, "")
+        self.assertIn(f"harness-edit: up_to_date {PAGE}", current.stderr.splitlines())
+        self.assertEqual(self.snapshot(), before, "up_to_date writes nothing")
+
+        update = self.propose_cli("--harness-edit", str(self.write_record(record(**V2_CHANGES), "v2.json")))
+        self.assertEqual(update.returncode, 0, update.stderr)
+        self.assertEqual(update.stdout.splitlines()[1], f"  update {PAGE}")
+        self.assertIn(f"fact-check: {PAGE}:", update.stderr)
+        self.assertIn(f"harness-edit: proposed {PAGE}", update.stderr.splitlines())
+
+    def test_by_is_recorded_as_the_proposer(self) -> None:
+        """``--by`` reaches ``api.propose_guidance``'s ``by`` (plan.json's proposer)."""
+        result = self.propose_cli("--harness-edit", str(self.write_record(record())), "--by", "harness")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        proposer = self.plan(Path(result.stdout.splitlines()[0]))["proposer"]
+        self.assertEqual(proposer, {"name": "harness", "source": "flag"})
 
 
 # ── the guide's example (case 20) and the invariants ──────────
