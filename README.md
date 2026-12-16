@@ -639,6 +639,16 @@ edit = PageEdit("concepts/retry-budget.md", "update", page.text + "\nMore.\n", "
 api.promote(api.propose([edit], paths, name="2026-10-16-retry-budget-more"), paths)
 ```
 
+A harness loop that accepts an edit to one of its skills or to a tool's
+guidance can hand the accepted edit, as a small JSON record, to
+`api.propose_guidance(record, paths)`. It renders a `workflows/<slug>.md`
+page citing the edited file, the task and the evidence, checks it with lint
+and writes a proposal: a create, or an update guarded by the live page's
+sha256. It writes only that proposal; it never promotes, never approves and
+calls no model, so a human reviews the diff and runs `promote` (and
+`approve` on a governed wiki). The record format, the review steps and the
+rollback procedure are in [`docs/harness-guidance.md`](docs/harness-guidance.md).
+
 The functions raise the exceptions in `wiki_studio.errors`; each carries the
 exit code the CLI would use. `backend` may be a name, `None` (resolution
 order as above) or any object with `call(prompt) -> dict`.

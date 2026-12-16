@@ -337,3 +337,215 @@ name a page that exists in the wiki, or lint refuses the proposal (exit 9).
   "reviewed_by": "maintainer"
 }
 ```
+
+## From record to approved page
+
+The path from an accepted edit to a published page has three steps, and
+only the first one is automatic:
+
+1. The host calls `api.propose_guidance` with the record. It writes one
+   proposal and nothing else: never a page, never a receipt, never an
+   approval.
+2. A human reads the proposal and runs `promote`, which publishes the page.
+3. On a governed wiki, a human runs `approve` for the published page.
+
+```python
+from pathlib import Path
+
+from wiki_studio import api
+from wiki_studio.paths import WikiPaths
+
+paths = WikiPaths.for_root(Path("."))
+result = api.propose_guidance(Path("accepted-edit.json"), paths, by="harness")  # GuidanceResult
+print(result.state, result.page, result.action, result.proposal_dir)
+for warning in result.fact_warnings:  # facts an update removes from the live page
+    print("check:", warning)
+```
+
+The record is a file path, taken relative to the current directory and
+refused outside the root (exit 7), or a mapping with the same keys. `by`
+names the proposer recorded in the proposal's `plan.json`. The call returns
+a `GuidanceResult` in one of three states:
+
+- `proposed`: a new proposal at `result.proposal_dir`, named
+  `harness-<slug>-<12 hex of the record's sha256>`, holding a `create` of
+  `workflows/<slug>.md` with its `index.md` and `log.md` lines, or an
+  `update` guarded by the live page's sha256 with its `log.md` line;
+- `already_proposed`: the same record's proposal exists and still fits the
+  live page; nothing is written and `result.proposal_dir` names it;
+- `up_to_date`: the live page already has the bytes the record renders;
+  nothing is written and no proposal is named.
+
+The call never promotes or approves, calls no model and takes no lock of its
+own. Its refusals are the exit codes of
+[Refusals and exit codes](#refusals-and-exit-codes); each writes nothing.
+
+## What review means here
+
+**The review gate is the boundary between the proposal and `promote`.** It
+is procedural, not enforced: `promote`'s `--by` (the `by` argument) records
+who promoted, as attribution, not authentication, and a host that runs
+`promote` on its own proposal passes the gate without a human. The gate
+holds only where the host leaves `promote` to a person.
+
+**What the reviewer reads.** A proposal holds full pages under
+`<proposal>/preview/`, not a diff. For an update, compare the live page with
+the proposed one; `<wiki>` is the wiki directory (`knowledge/wiki` by
+default) and `<proposal>` the directory the call returned:
+
+```sh
+git diff --no-index <wiki>/workflows/<slug>.md <proposal>/preview/workflows/<slug>.md
+```
+
+It works outside a git repository, prints the changed lines and exits 1
+when the files differ (0 when they are the same). A create has no live page:
+read `<proposal>/preview/workflows/<slug>.md` whole, and the lines it adds in
+`preview/index.md` and `preview/log.md`. Then publish, and on a governed
+wiki approve:
+
+```sh
+wiki-studio promote <proposal>
+wiki-studio approve workflows/<slug>.md
+```
+
+**Approval is a record after publication.** `promote` publishes the page;
+`approve` writes an approval record for its live revision under
+`.audit/approvals/`. On a governed wiki (the manifest's policy sets
+`approval_required: true`) a promoted page that has no approval is reported
+as not approved: `review_state` gives `unapproved`, and `gate_check` classes
+it a `breach` with the reason `no_approval`, until someone approves it. The
+default policy needs no approval: the promoted page is published and no
+approval record is written. A policy with `auto_approve_on_promote` records
+the approval at `promote`.
+
+**`reviewed_by` is the record's claim, never an approval.** It is printed in
+the page's `## Evidence` section as "Reviewed by (the record's claim, not an
+approval)" and writes no approval record; nothing checks who it names.
+
+## What an update replaces
+
+The page is a function of the record, so the next accepted edit for a slug
+replaces the whole page:
+
+- **A curator's hand edits are replaced.** The body is rendered from the
+  record again. The diff above shows every line that goes, and the result's
+  `fact_warnings` (also in the proposal's `plan.json`) name facts the update
+  removes: a backticked name, a number with a unit, a path.
+- **A hand-written page is replaced whole, its citations included.** An
+  update of a `workflow` page that another writer wrote at the same path
+  (with only the keys the render produces, see
+  [Existing pages](#existing-pages)) replaces its body and its `sources`.
+  Only the reviewer's reading of the diff protects what the page said
+  before.
+- **A changed title** updates the page's frontmatter and its H1, but the
+  render appends an `index.md` line only on a create, so the old link text
+  stays in `index.md`. A curator corrects that line by hand.
+
+## The harness file and drift
+
+`harness_file` cites the file the edit changed at the commit it was
+accepted. The path must be in the wiki's repository or in a configured
+source root (`--source-root`, `WIKI_STUDIO_SOURCE_ROOTS`). Once the page is
+published, `findings` reports `source-not-at-revision` for a cited file it
+cannot find at that sha, and `source-revision-changed` when a later commit
+changed the file: the guidance may no longer match the harness. The record is
+not checked against the repository when it is read; `findings` is where
+drift shows.
+
+## When the path refuses a rerun
+
+The proposal's name comes from the record, so sending the same record again
+finds its earlier proposal first:
+
+- **A stale proposal** (exit 6). A directory of that name exists but no
+  longer fits: the live page changed after it was drafted, a create's target
+  was written meanwhile, or its `plan.json` is not this record's edit. The
+  refusal names the folder. Check it for a curator's edits, then remove it
+  and send the record again. The path never removes it.
+- **An interrupted promotion** (exit 6). The folder holds a `receipt.json`:
+  a `promote` of it stopped before it finished, and the page may be live
+  while the record of the promotion (its archive under `.applied/`, which a
+  rollback needs) is not. The refusal names the folder. Run `promote` on it
+  again: it resolves the receipt, finishing a committed promotion's archive
+  or promoting afresh when the commit did not happen, and applies nothing
+  twice. The page is not reported `up_to_date` until then.
+
+## Lint before the proposal
+
+The call proposes the edits into a private staging directory first and
+checks them there with `promote`'s dry run, so a page that fails lint is
+refused (exit 9) before a proposal exists. That check is point in time: the
+wiki can change before the proposal is promoted, and `promote` lints again
+under its lock. The staging directory is removed after success and after
+every failure. A process killed between the two steps can leave one behind
+in the system temp directory, named with the prefix
+`harness_guidance.STAGING_PREFIX` (`wiki-studio-guidance-`); nothing reads
+it again, and it is safe to delete.
+
+## Versions and rollback
+
+There is no rollback verb. A rollback is an ordinary update, proposed from a
+directory and promoted, that puts the earlier bytes back.
+
+**What each promotion records.** Every `promote` of a guidance proposal
+leaves three records:
+
+- a receipt, `receipt.json`, with a `pre_sha256` and a `post_sha256` for
+  every path it wrote (`planned_writes`);
+- the captured proposal with that receipt under
+  `<proposals>/.applied/<name>/`, where `<proposals>` is the proposals
+  directory (`doc_internal/proposals` by default) and `<name>` the
+  proposal's name; the page's bytes are at
+  `.applied/<name>/preview/workflows/<slug>.md`;
+- `.audit/proposals/<name>/` inside the wiki: the plan and a readable
+  `proposal.md`, tracked in git with the wiki. The proposals directory
+  usually is not (the original layout keeps `doc_internal/` out of git), so
+  `.applied/` exists only in the checkout that promoted.
+
+**The procedure.**
+
+1. Find the earlier bytes. Take `.applied/<name>/preview/workflows/<slug>.md`
+   of the promotion you go back to, compute its sha256 and check that it
+   equals the `post_sha256` of the page's entry in that folder's
+   `receipt.json`. Or take the page from the wiki's git history at the
+   commit that published that version. Never copy it out of `proposal.md`,
+   which shows the content inside a fenced block, not the page's bytes.
+2. Read the live page's sha256:
+
+   ```sh
+   wiki-studio read workflows/<slug>.md --json
+   ```
+
+3. Make a draft directory outside the wiki, `<draft>`, holding the earlier
+   bytes at `<draft>/workflows/<slug>.md` and a `<draft>/.base.json` that
+   maps the page path to the live sha256 from step 2:
+
+   ```json
+   {"workflows/<slug>.md": "<sha256 from step 2>"}
+   ```
+
+4. Propose, review the diff as above, publish, and on a governed wiki
+   approve:
+
+   ```sh
+   wiki-studio propose --from <draft>
+   wiki-studio promote <proposal>
+   wiki-studio approve workflows/<slug>.md
+   ```
+
+   `propose --from` prints the new proposal's directory first. `promote`
+   applies the update only while the live page still has the sha256 of
+   `.base.json`; if the page changed since step 2, it refuses (exit 9) and
+   you start again from step 2. Its receipt's `post_sha256` for the page is
+   the sha256 of step 1.
+
+**The first version** has no earlier bytes. It is rolled back by the same
+procedure with the live page's bytes and `status: deprecated` in place of
+`status: stable`; the page is not deleted. A later record for that slug is
+then refused (exit 4, [Existing pages](#existing-pages) (d)) until a human
+brings the page back with an ordinary update.
+
+**Stop sending the rolled-back record.** The path does not remember a
+rollback. Sending the newer record again proposes it again, because the
+live page no longer has its bytes; a host that rolls back an edit stops
+resubmitting that record.

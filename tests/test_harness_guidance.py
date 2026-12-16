@@ -1,22 +1,27 @@
 # Copyright (c) 2026 EGOGE
 # SPDX-License-Identifier: Apache-2.0
-"""Issue 154 (US2): ``api.propose_guidance`` and ``wiki_studio.harness_guidance`` (FR-018).
+"""Issue 154 (US2, US3): ``api.propose_guidance``, ``wiki_studio.harness_guidance`` and the guide (FR-018, FR-022).
 
 The four review questions of the record contract are named tests: the
 fields (``test_record_field_rules`` and the file cases), unsafe text
 (``test_unsafe_text_refused``, the accepted structure and
 ``test_rule_m_parser_agrees``), existing pages (``test_existing_page_refusals``)
 and older records (``test_older_record_refused``). Every wiki is built
-through ``api.init``, ``api.propose``, ``api.promote`` and ``api.approve``.
+through ``api.init``, ``api.propose``, ``api.promote`` and ``api.approve``;
+the guide's rollback procedure runs the verbs it shows.
 """
 
 from __future__ import annotations
 
 import ast
+import hashlib
 import inspect
 import json
+import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -25,9 +30,10 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from tests.conftest import run_cli
 from tests.test_approve import ApprovalCase
 from tests.test_revisions import commit_file, make_repo
-from wiki_studio import api, harness_guidance, promoter
+from wiki_studio import api, cli, harness_guidance, promoter, revisions
 from wiki_studio.errors import BackendNotFoundError, IngestError
 from wiki_studio.findings import KIND_SOURCE_REVISION_CHANGED
 from wiki_studio.proposal import is_page_id
@@ -196,6 +202,24 @@ def parsed_headings(markdown: str, tag: str) -> list[str]:
 
     tokens = MarkdownIt("commonmark").parse(markdown)
     return [tokens[i + 1].content for i, tok in enumerate(tokens) if tok.type == "heading_open" and tok.tag == tag]
+
+
+def guide_blocks(lang: str) -> list[str]:
+    """The guide's fenced blocks of ``lang``, dedented (some sit inside list items)."""
+    pattern = re.compile(rf"^[ \t]*```{lang}\n(.*?)^[ \t]*```[ \t]*$", re.MULTILINE | re.DOTALL)
+    return [textwrap.dedent(match.group(1)) for match in pattern.finditer(GUIDE.read_text(encoding="utf-8"))]
+
+
+def shell_lines() -> list[str]:
+    """Every command line of the guide's ``sh`` blocks."""
+    return [line.strip() for block in guide_blocks("sh") for line in block.splitlines() if line.strip()]
+
+
+def fill(line: str, values: dict[str, str]) -> str:
+    """A shown command with each placeholder replaced by a shell-quoted fixture value."""
+    for placeholder, value in values.items():
+        line = line.replace(placeholder, shlex.quote(value))
+    return line
 
 
 class GuidanceCase(ApprovalCase):
@@ -785,6 +809,125 @@ class TestDrift(GuidanceCase):
     def _changed(self) -> list[tuple[str, ...]]:
         result = api.findings(self.paths)
         return [finding.pages for finding in result.findings if finding.kind == KIND_SOURCE_REVISION_CHANGED]
+
+
+# ── versions and rollback, the guide's commands (cases 21-25) ─
+
+V2_CHANGES: dict[str, Any] = {"accepted_on": "2026-12-11", "steps": "1. Retry the call once."}
+
+
+class TestVersionsAndRollback(GuidanceCase):
+    """The guide's ``## Versions and rollback`` procedure, run with the verbs it shows."""
+
+    def wiki_studio(self, *argv: str, code: int = 0) -> Any:
+        """Run a verb the guide shows, in-process, against this fixture's root; assert its exit code."""
+        result = run_cli(*argv, "--root", str(self.root), cwd=self.root)
+        self.assertEqual(result.returncode, code, result.stderr)
+        return result
+
+    def post_sha256(self, proposal_name: str) -> str:
+        """The archived receipt's ``post_sha256`` for the page."""
+        receipt = self.paths.applied_dir / proposal_name / promoter.RECEIPT_FILE_NAME
+        writes = json.loads(receipt.read_text(encoding="utf-8"))["planned_writes"]
+        (post,) = [write["post_sha256"] for write in writes if write["path"] == PAGE]
+        return str(post)
+
+    def earlier_bytes(self, proposal_name: str) -> bytes:
+        """Step 1: the page from ``.applied/<name>/preview/``, checked against that receipt's ``post_sha256``."""
+        data = (self.paths.applied_dir / proposal_name / "preview" / PAGE).read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), self.post_sha256(proposal_name))
+        return data
+
+    def draft_rollback(self, earlier: bytes) -> Path:
+        """Steps 2-4 up to the proposal: ``read --json``, the draft with ``.base.json``, ``propose --from``."""
+        live_sha = json.loads(self.wiki_studio("read", PAGE, "--json").stdout)["sha256"]
+        draft = self.root / "rollback-draft"
+        (draft / PAGE).parent.mkdir(parents=True)
+        (draft / PAGE).write_bytes(earlier)
+        (draft / api.BASE_MANIFEST_NAME).write_text(json.dumps({PAGE: live_sha}), encoding="utf-8")
+        proposal = Path(self.wiki_studio("propose", "--from", str(draft)).stdout.splitlines()[0])
+        self.assertEqual(
+            [(e["path"], e["action"], e.get("base_sha256")) for e in self.plan(proposal)["edits"]],
+            [(PAGE, "update", live_sha)],
+        )
+        return proposal
+
+    def test_a_rollback_restores_the_earlier_bytes_with_a_new_receipt(self) -> None:
+        """Case 21: v1 created, v2 updated, then the procedure from ``.applied/`` puts v1's exact bytes back."""
+        v1 = self.published(record())
+        assert v1.proposal_dir is not None
+        v1_bytes = (self.wiki / PAGE).read_bytes()
+        self.published(record(**V2_CHANGES))
+        self.assertNotEqual((self.wiki / PAGE).read_bytes(), v1_bytes)
+        earlier = self.earlier_bytes(v1.proposal_dir.name)
+        self.assertEqual(earlier, v1_bytes)
+        proposal = self.draft_rollback(earlier)
+        self.wiki_studio("promote", str(proposal))
+        self.assertEqual((self.wiki / PAGE).read_bytes(), v1_bytes)
+        self.assertEqual(self.post_sha256(proposal.name), hashlib.sha256(v1_bytes).hexdigest())
+        self.assertEqual(api.lint(self.paths).violations, ())
+
+    def test_a_rollback_against_a_changed_page_is_refused(self) -> None:
+        """Case 22: the page changed after the draft read it, so ``base_sha256`` refuses the promote (9)."""
+        v1 = self.published(record())
+        assert v1.proposal_dir is not None
+        self.published(record(**V2_CHANGES))
+        proposal = self.draft_rollback(self.earlier_bytes(v1.proposal_dir.name))
+        self.published(record(accepted_on="2026-12-12", steps="1. Retry the call twice."))
+        changed = (self.wiki / PAGE).read_bytes()
+        refused = self.wiki_studio("promote", str(proposal), code=9)
+        self.assertIn("base_sha256", refused.stderr)
+        self.assertIn(PAGE, refused.stderr)
+        self.assertEqual((self.wiki / PAGE).read_bytes(), changed)
+        self.assertTrue(proposal.is_dir())
+
+    def test_a_deprecated_first_version_refuses_a_new_record(self) -> None:
+        """Case 23: the first version is rolled back to ``status: deprecated``; a later record is refused (4)."""
+        self.published(record())
+        deprecated = self.live().replace("\nstatus: stable\n", "\nstatus: deprecated\n", 1)
+        self.wiki_studio("promote", str(self.draft_rollback(deprecated.encode("utf-8"))))
+        self.assertIn("\nstatus: deprecated\n", self.live())
+        self.refused(4, record(accepted_on="2026-12-11"), PAGE, "deprecated")
+
+    @unittest.skipUnless(GIT, "git is not installed")
+    def test_the_guide_diff_command_shows_an_update(self) -> None:
+        """Case 24: the guide's ``git diff --no-index`` line on an update proposal exits 1 and shows the change."""
+        self.published(record())
+        result = self.guidance(record(**V2_CHANGES))
+        assert result.proposal_dir is not None
+        (diff_line,) = [line for line in shell_lines() if line.startswith("git diff")]
+        values = {"<wiki>": str(self.wiki), "<proposal>": str(result.proposal_dir), "<slug>": "retry-skill"}
+        argv = shlex.split(fill(diff_line, values))
+        env = {**revisions.git_environment(None), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        completed = subprocess.run(argv, capture_output=True, text=True, env=env, cwd=self.root, check=False)
+        self.assertEqual(completed.returncode, 1, completed.stderr)
+        self.assertIn("\n-1. Wait `RETRY_DELAY` for 30 s.\n", completed.stdout)
+        self.assertIn("\n+1. Retry the call once.\n", completed.stdout)
+
+    def test_every_shown_command_is_checked(self) -> None:
+        """Case 25: each ``wiki-studio`` line, placeholders filled, parses; each json and python block parses."""
+        lines = [line for line in shell_lines() if line.startswith("wiki-studio ")]
+        self.assertEqual({shlex.split(line)[1] for line in lines}, {"read", "propose", "promote", "approve"})
+        values = {
+            "<proposal>": str(self.paths.proposals_dir / "harness-retry-skill-0123456789ab"),
+            "<draft>": str(self.root / "rollback-draft"),
+            "<slug>": "retry-skill",
+        }
+        parser = cli._build_arg_parser()
+        for line in lines:
+            with self.subTest(line=line):
+                argv = shlex.split(fill(line, values))[1:]
+                self.assertNotIn("<", " ".join(argv), "every placeholder is filled")
+                try:
+                    args = parser.parse_args(argv)
+                except SystemExit as exc:
+                    self.fail(f"the CLI parser refused {line!r} (exit {exc.code})")
+                self.assertEqual(args.verb, argv[0])
+        for block in guide_blocks("json"):
+            json.loads(block)
+        for block in guide_blocks("python"):
+            ast.parse(block)
+        self.assertNotIn("pip install", GUIDE.read_text(encoding="utf-8"))
 
 
 # ── the guide's example (case 20) and the invariants ──────────
