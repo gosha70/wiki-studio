@@ -17,3 +17,6 @@ approved-by: gosha70 2026-12-16
 
 ### Phase 2 complete — US2: The module, the function and its tests (S2, S4) (2026-12-16T21:05:45Z)
 Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-2.md).
+
+### Phase 3 complete — US3: The guide, the rollback procedure and the README (S5, S4) (2026-12-16T21:18:03Z)
+Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-3.md).
