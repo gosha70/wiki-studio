@@ -1,7 +1,7 @@
 {
   "pitch_id": "154-harness-guidance-pages",
   "cycle": "15",
-  "updated_at": "2026-12-16T20:41:11Z",
+  "updated_at": "2026-12-16T21:05:46Z",
   "scopes": [
     {
       "id": "S1",
@@ -13,9 +13,9 @@
     {
       "id": "S2",
       "name": "The render and the proposal, ~5-7h",
-      "status": "downhill",
-      "last_updated": "2026-12-16T20:41:11Z",
-      "note": "auto-build: phase 2 started"
+      "status": "done",
+      "last_updated": "2026-12-16T21:05:46Z",
+      "note": "auto-build: phase 2 landed e0535ad"
     },
     {
       "id": "S3",
