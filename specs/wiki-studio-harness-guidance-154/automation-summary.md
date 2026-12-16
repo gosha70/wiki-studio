@@ -26,3 +26,15 @@ Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-rev
 
 ### Phase 5 complete — US5: The owner texts (S6) (2026-12-16T21:30:03Z)
 Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-5.md).
+
+## Milestone checkpoint — after phase 5 (US5: The owner texts (S6))
+
+Paused 2026-12-16T21:30:05Z for batched manual testing + retro.
+
+- [ ] Manual testing of phases up to 5 complete
+- [ ] Retro notes recorded
+
+To resume: append a line 'approved-by: <name> <date>' below, then run:
+`scripts/auto-build-loop.sh wiki-studio-harness-guidance-154 --resume`
+
+<!-- checkpoint-after-phase: 5 -->

@@ -81,7 +81,8 @@
 
 ## US4: The CLI option, `info` and the layout line (S3)
 
-<!-- Under cut 2 (spec FR-031), tasks 19, 20 and 22 and the guide and README lines of task 21 are dropped; task 21's CLAUDE.md line and task 23 stay. -->
+<!-- CUT 2 IS NOT TAKEN (owner, 2026-12-16). Build every task of this group: 19 (`cli.py`), 20 (`info`), 21 in full (the guide and README CLI lines as well as the CLAUDE.md line, which is already in place from a1c7827: keep it, do not add it twice), 22 (the US4 tests of FR-026) and 23 (the audit). The first run's phase 4 session (a1c7827) applied cut 2 without its trigger: FR-031 allows it only at the end of week 2 with US4 not started, and only the owner calls a cut. No session decides a cut. -->
+<!-- Under cut 2 (spec FR-031), if the owner ever takes it, tasks 19, 20 and 22 and the guide and README lines of task 21 are dropped; task 21's CLAUDE.md line and task 23 stay. -->
 
 | # | [P] | Task | File(s) | Owner | Done |
 |---|-----|------|---------|-------|------|
