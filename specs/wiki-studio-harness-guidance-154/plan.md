@@ -3,7 +3,7 @@ spec_mode: full
 feature_id: wiki-studio-harness-guidance-154
 risk_category: feature
 justification: "A new versioned input format that every other repository of the Harness² epic would write to, a new public function in api.py (a semver-bound surface), a new CLI option on propose (the exit codes are a contract), a render whose output is a page under the schema shared with memkernel, refusals that must stay inside the existing exit codes, a proposal path that must never promote, approve, reach a model or write the wiki outside promoter.py, and an info format and capability. The owner reviews the record contract before any code. A full spec pins each field and refusal, the four answers the external reviewer asks for, the per-phase truth rule, the hand-opened PR and the cut path before an unattended run."
-status: draft
+status: approved
 date: 2026-12-14
 collaboration_mode: single
 origin:

@@ -2,7 +2,7 @@
 spec_mode: full
 feature_id: wiki-studio-harness-guidance-154
 risk_category: feature
-status: draft
+status: approved
 date: 2026-12-14
 ---
 
