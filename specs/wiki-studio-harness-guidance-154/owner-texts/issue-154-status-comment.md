@@ -8,12 +8,11 @@ as the bet pitch (Problem) and the origin-alignment record quote them; this
 phase could not read the issue itself. Before posting, check the list against
 the issue's own text (FR-030).
 
-The CLI option `propose --harness-edit FILE` and the `info` advertisement
-(US4, FR-023, FR-024, FR-026) were not on the run branch when this was
-written: phase 4 landed only the CLAUDE.md layout line. If the main session
-completes US4 before the merge, update the "CLI and info" paragraph below;
-if it does not, leave it and open the follow-up issue cut 2 names.
+The "CLI and info" paragraph below was rewritten by the main session on
+2026-12-16 after US4 was rebuilt (f9eb249): the first run's phase 4 had
+applied cut 2 without its trigger, and the owner did not take the cut.
 -->
+
 
 ## Status, {date}
 
@@ -33,12 +32,16 @@ if it does not, leave it and open the follow-up issue cut 2 names.
 - **The guide**: the flow from record to approved page, what review means
   here, how to read an update's diff, drift, stale proposals, interrupted
   promotions, and the rollback procedure on existing verbs.
+- **The command-line option** `propose --harness-edit FILE` and the `info`
+  advertisement (below).
 - One README paragraph and a CHANGELOG `[Unreleased]` entry. Nothing was
   released.
 
-**CLI and info.** The command-line form `propose --harness-edit FILE` and
-the `info` advertisement are not part of {build_pr}. The function is the
-supported entry point; the CLI option is left to a follow-up issue.
+**CLI and info.** `wiki-studio propose --harness-edit FILE` makes the same
+call from the command line and refuses `--promote`, `--name` and
+`--rationale` (exit 4); giving it with `--from` is a usage error. `info`
+advertises the `harness_edit: 1` format and the `harness-guidance`
+capability.
 
 **The record format.** The record is wiki-studio's version 1 until the
 Harness² epic's patch schema exists. It is provisional until a real accepted
