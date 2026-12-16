@@ -20,3 +20,6 @@ Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-rev
 
 ### Phase 3 complete — US3: The guide, the rollback procedure and the README (S5, S4) (2026-12-16T21:18:03Z)
 Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-3.md).
+
+### Phase 4 complete — US4: The CLI option, `info` and the layout line (S3) (2026-12-16T21:23:30Z)
+Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-4.md).
