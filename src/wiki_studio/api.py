@@ -40,6 +40,7 @@ import posixpath
 import re
 import shutil
 import stat
+import tempfile
 import warnings
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -69,6 +70,18 @@ from .findings import Finding, FindingsResult
 from .findings import findings as _findings
 from .gate_check import GateCheckResult
 from .gate_check import run as _gate_check_run
+from .harness_guidance import (
+    SOURCE_PREFIX,
+    STAGING_PREFIX,
+    STATE_PROPOSED,
+    STATE_UP_TO_DATE,
+    GuidanceResult,
+    LivePage,
+    existing_proposal,
+    plan_guidance,
+    proposal_fact_warnings,
+    read_record,
+)
 from .health_lint import lint_health
 from .ingestor import DefaultIngestor
 from .ingestor_multi import COLLISION_ERROR, COLLISION_SUFFIX, DefaultMultiIngestor, write_patch_set_dir
@@ -112,6 +125,7 @@ from .wiki_state import read_page_content
 from .wikilock import WikiLock
 
 if TYPE_CHECKING:
+    import collections.abc
     from collections.abc import Sequence
 
     from .discovery import SimilarList
@@ -133,6 +147,7 @@ __all__ = [
     "FindingsResult",
     "FlushResult",
     "GateCheckResult",
+    "GuidanceResult",
     "IngestLogRecord",
     "IngestProposal",
     "IngestRequest",
@@ -170,6 +185,7 @@ __all__ = [
     "prepare_backend",
     "promote",
     "propose",
+    "propose_guidance",
     "query",
     "read_page",
     "review_state",
@@ -824,6 +840,85 @@ def promote(
         allow_unguarded_updates=allow_unguarded_updates,
         by=by,
     )
+
+
+# ── propose_guidance: an accepted harness edit as a guidance-page proposal ──
+
+
+def propose_guidance(
+    record: str | os.PathLike[str] | collections.abc.Mapping[str, Any],
+    paths: WikiPaths,
+    *,
+    by: str | None = None,
+) -> GuidanceResult:
+    """Turn one accepted harness edit (the record of ``docs/harness-guidance.md``, version 1) into a proposal.
+
+    The record (a file path, taken as given, or a mapping) is read and
+    checked; the page ``workflows/<slug>.md`` is read once with
+    :func:`read_page`; the edits are planned: a ``create`` with its
+    ``index.md`` and ``log.md`` lines, or an ``update`` guarded by the live
+    page's sha256 with its ``log.md`` line. The proposal directory
+    ``harness-<slug>-<12 hex of the record's sha256>`` is inspected before the
+    live page is compared. The edits are then proposed into a private staging
+    directory and checked there with ``promote(dry_run=True)``, so lint runs
+    before the proposal exists; the staging directory is removed after
+    success and failure, and its warnings are not re-emitted. Only then are
+    the same edits proposed under ``paths.proposals_dir`` with ``source``
+    ``harness-edit:<sha256>`` and the record's ``change_summary`` as rationale.
+    ``by`` names the proposer recorded in ``plan.json``.
+
+    The states of :class:`~wiki_studio.harness_guidance.GuidanceResult`:
+    ``proposed`` (a new proposal), ``already_proposed`` (the same record's
+    proposal exists and still fits the live page) and ``up_to_date`` (no
+    proposal of that name exists and the rendered page equals the live bytes;
+    nothing is written and no proposal is named).
+
+    It never promotes or approves, calls no model, and takes no lock of its
+    own: the verbs it calls take theirs, one after another. A human reviews
+    the proposal and runs ``promote`` and, on a governed wiki, ``approve``.
+
+    Raises, each with nothing written: ``SourceMissingError`` (exit 5) for a
+    missing record file; ``ContractViolationError`` (exit 4) for a malformed
+    record and a refused target page (not a ``workflow``, superseded,
+    deprecated, carrying a key the render does not produce, a malformed
+    ``page_id``, no or a malformed ``last_reviewed``, or an older record) and
+    a page that is not UTF-8; ``PathOutsideRootError`` (exit 7) for a record
+    path outside the root and a symlink at the page path; ``OutputWriteError``
+    (exit 6) for a stale proposal of the same name or one holding a
+    ``receipt.json`` (an interrupted promotion: run ``promote`` on it again);
+    ``PromoteValidationError`` (exit 9) when the proposed page fails lint. An
+    error a called verb raises keeps its code (a lock timeout is 10).
+    """
+    edit = read_record(record, paths)
+    try:
+        live_read = read_page(edit.page_path, paths)
+    except SourceMissingError:
+        live = None
+    else:
+        live = LivePage(text=live_read.text, sha256=live_read.sha256)
+    plan = plan_guidance(edit, live)
+    proposal_dir = paths.proposals_dir / edit.proposal_name
+    if os.path.lexists(proposal_dir):
+        return existing_proposal(proposal_dir, plan, live)
+    if plan.up_to_date:
+        return GuidanceResult(STATE_UP_TO_DATE, None, plan.page, None, ())
+    source = f"{SOURCE_PREFIX}{edit.sha256}"
+    staging = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX)).resolve()
+    try:
+        staging_paths = replace(paths, proposals_dir=staging, similar_pages=False)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            staged = propose(
+                list(plan.edits), staging_paths, name=edit.proposal_name, source=source, rationale=edit.change_summary
+            )
+            promote(staged, staging_paths, dry_run=True, allow_out_of_repo=True)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    written = propose(
+        list(plan.edits), paths, name=edit.proposal_name, source=source, rationale=edit.change_summary, by=by
+    )
+    fact_warnings = proposal_fact_warnings(written, plan.page)
+    return GuidanceResult(STATE_PROPOSED, written, plan.page, plan.action, fact_warnings)
 
 
 # ── approve and review_state: approval bound to the revision and the policy ──
