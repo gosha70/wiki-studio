@@ -228,6 +228,10 @@ PLAN_BASE_KEY = "base_sha256"
 
 REMEDY_KEYS = "remove the key or the marker with an ordinary `propose --from` update, or use another slug"
 REMEDY_ORDER = "check the edit against the current page and, if it still applies, accept it again with a new date"
+REMEDY_DATE = (
+    "add or correct the page's last_reviewed date (YYYY-MM-DD) with an ordinary `propose --from` update, "
+    "then send the record again"
+)
 
 
 # ── values ────────────────────────────────────────────────────
@@ -968,10 +972,10 @@ def _update_refusals(edit: HarnessEdit, text: str) -> tuple[list[str], list[str]
     live_date = frontmatter_value(text, LAST_REVIEWED_KEY)
     if live_date is None:
         reasons.append(f"it has no {LAST_REVIEWED_KEY} key, so the order of this edit cannot be known")
-        remedies.append(REMEDY_KEYS)
+        remedies.append(REMEDY_DATE)
     elif not _is_date(live_date):
         reasons.append(f"its {LAST_REVIEWED_KEY} {live_date!r} is not a YYYY-MM-DD date, so the order cannot be known")
-        remedies.append(REMEDY_KEYS)
+        remedies.append(REMEDY_DATE)
     elif edit.accepted_on < live_date:
         reasons.append(f"the page was last reviewed on {live_date}, after this edit was accepted on {edit.accepted_on}")
         remedies.append(REMEDY_ORDER)

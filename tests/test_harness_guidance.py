@@ -49,6 +49,8 @@ GIT = shutil.which("git")
 PAGE = "workflows/retry-skill.md"
 H2_HEADINGS = ["When to use this", "Steps", "Verification", "Related", "Evidence"]
 OLDER_REMEDY = "accept it again with a new date"
+DATE_REMEDY = "add or correct the page's last_reviewed date"
+KEYS_REMEDY = "remove the key or the marker"
 PAGE_ID_PLACEHOLDER = "<page_id>"
 
 FULL_PAGE = """---
@@ -609,9 +611,11 @@ class TestReviewQuestions(GuidanceCase):
         self.assertEqual((newer.state, newer.action), ("proposed", "update"))
         live = self.live()
         self.hand_edit(PAGE, live.replace("last_reviewed: 2026-12-10\n", "last_reviewed: 2026-12\n"))
-        self.refused(4, record(accepted_on="2026-12-12"), PAGE, "'2026-12'")
+        malformed = self.refused(4, record(accepted_on="2026-12-12"), PAGE, "'2026-12'", DATE_REMEDY)
+        self.assertNotIn(KEYS_REMEDY, malformed)
         self.hand_edit(PAGE, live.replace("last_reviewed: 2026-12-10\n", ""))
-        self.refused(4, record(accepted_on="2026-12-12"), PAGE, "no last_reviewed key")
+        missing = self.refused(4, record(accepted_on="2026-12-12"), PAGE, "no last_reviewed key", DATE_REMEDY)
+        self.assertNotIn(KEYS_REMEDY, missing)
 
     def test_a_curator_review_date_also_orders_records(self) -> None:
         """Case 8: a page written on 12-09 whose last_reviewed a curator moved to 12-12 by an ordinary update."""
