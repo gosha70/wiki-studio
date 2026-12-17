@@ -3,10 +3,11 @@ The comment body for issue 154. Not posted by the build: the owner posts it
 after the build PR merges, replacing {build_pr} with that PR's link and
 {date} with the posting date (YYYY-MM-DD).
 
-Written at the end of phase 5 of the run. The criteria below are issue 154's
-as the bet pitch (Problem) and the origin-alignment record quote them; this
-phase could not read the issue itself. Before posting, check the list against
-the issue's own text (FR-030).
+Written at the end of phase 5 of the run, which could not read the issue
+and rated the pitch's paraphrase of its Proposal steps. On 2026-12-16 the
+main session read issue 154 itself (`gh issue view 154`) and replaced the
+table with one row per checkbox of the issue's "Acceptance criteria", in the
+issue's own words; the evidence is the same (FR-030).
 
 The "CLI and info" paragraph below was rewritten by the main session on
 2026-12-16 after US4 was rebuilt (f9eb249): the first run's phase 4 had
@@ -50,13 +51,14 @@ the same internal value, and version 1 stays readable.
 
 ### Acceptance criteria
 
-| Criterion | Status | Evidence |
+| Criterion (issue 154) | Status | Evidence |
 |---|---|---|
-| Receive an accepted harness edit and its evidence | met | the record (guide, "Fields": at least one citable evidence entry, up to 32 entries); `test_record_field_rules`, `test_record_files`, `test_the_example_record_of_the_guide_is_accepted` |
-| Generate or update the matching skill or tool-guidance page | met | `test_a_skill_record_becomes_a_create_with_its_index_and_log_lines`, `test_a_tool_guidance_record_is_proposed_the_same_way`, `test_a_second_record_is_a_guarded_update_with_fact_warnings`; refusals for pages it must not overwrite: `test_existing_page_refusals`, `test_older_record_refused` |
-| Lint it | met | lint runs before the proposal exists, and `promote` runs it again under its lock; `test_a_missing_related_page_is_refused_by_lint`, `test_a_slug_another_page_type_uses_is_refused_by_lint`, `test_the_staging_directory_is_removed_after_success_and_failure` |
-| Open a reviewable change with links to the evidence | met, as a wiki-studio proposal | the proposal holds the full page, which cites the harness file, the task and each evidence entry in `sources` and `## Evidence`; an update's diff is one `git diff --no-index` command (guide, "From record to approved page"); `test_the_guide_diff_command_shows_an_update` |
-| Publish and version it on approval | met, through the existing `promote` and `approve` | `test_a_governed_wiki_approves_the_promoted_page` (the page is `approved` in `review_state` and `gate_check`); each `promote` records a receipt and the applied proposal |
-| Keep what a rollback needs | met | guide, "Versions and rollback"; `test_a_rollback_restores_the_earlier_bytes_with_a_new_receipt`, `test_a_rollback_against_a_changed_page_is_refused`, `test_a_deprecated_first_version_refuses_a_new_record` |
-| Human review before publish is the default | met | the path writes only a proposal; `test_propose_guidance_promotes_only_as_a_dry_run_and_never_approves`, `test_the_default_policy_publishes_only_at_promote_and_records_no_approval`, `test_no_backend_is_resolved` |
-| Out of scope: auto-publish, a new ingest or query path | held | no promote from the path (as above); the ingest, query and find modules are unchanged |
+| Accepted harness edits can produce a proposed wiki diff. | met | an accepted record becomes one wiki-studio proposal: a create, or an update guarded by the live page's sha256. The proposal holds full pages, not a diff file; an update's diff is the one documented command `git diff --no-index <live page> <proposal>/preview/<page path>` (guide, "From record to approved page"), and a create is read whole. `test_a_skill_record_becomes_a_create_with_its_index_and_log_lines`, `test_a_tool_guidance_record_is_proposed_the_same_way`, `test_a_second_record_is_a_guarded_update_with_fact_warnings`, `test_the_guide_diff_command_shows_an_update` |
+| Generated pages follow existing wiki-studio structure and lint rules. | met | the existing `workflow` page type, no new page type or key; lint runs before the proposal exists, and `promote` runs it again under its lock. `test_a_missing_related_page_is_refused_by_lint`, `test_a_slug_another_page_type_uses_is_refused_by_lint`, `test_the_staging_directory_is_removed_after_success_and_failure`, `test_unsafe_text_refused` |
+| Each proposed page links to the originating task/evidence. | met | the page cites the harness file, the task and each evidence entry in `sources` and `## Evidence`; a record needs at least one citable evidence entry (guide, "Fields"). `test_record_field_rules`, `test_the_example_record_of_the_guide_is_accepted` |
+| Human review is required before publish by default. | met | the path writes only a proposal; a human promotes it. `test_propose_guidance_promotes_only_as_a_dry_run_and_never_approves`, `test_the_default_policy_publishes_only_at_promote_and_records_no_approval`, `test_no_backend_is_resolved` |
+| Published pages are versioned and rollbackable. | met | each `promote` records a receipt and archives the applied proposal; guide, "Versions and rollback". `test_a_rollback_restores_the_earlier_bytes_with_a_new_receipt`, `test_a_rollback_against_a_changed_page_is_refused`, `test_a_deprecated_first_version_refuses_a_new_record` |
+| Tests cover generation, lint failure, approval, and rollback. | met | generation and lint failure as in rows 1 and 2; approval: `test_a_governed_wiki_approves_the_promoted_page` (the page is `approved` in `review_state` and `gate_check`); rollback as in row 5 |
+| Documentation added. | met | `docs/harness-guidance.md` (the record, the flow, review, rollback, the CLI form); a README paragraph; a CHANGELOG `[Unreleased]` entry |
+
+Out of scope, held: no auto-publishing (the path never promotes or approves, as in row 4), and the existing ingest, query and find paths are unchanged.
