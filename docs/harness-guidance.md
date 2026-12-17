@@ -529,9 +529,24 @@ leaves three records:
 1. Find the earlier bytes. Take `.applied/<name>/preview/workflows/<slug>.md`
    of the promotion you go back to, compute its sha256 and check that it
    equals the `post_sha256` of the page's entry in that folder's
-   `receipt.json`. Or take the page from the wiki's git history at the
-   commit that published that version. Never copy it out of `proposal.md`,
-   which shows the content inside a fenced block, not the page's bytes.
+   `receipt.json`:
+
+   ```python
+   import hashlib
+   import json
+   import pathlib
+
+   applied = pathlib.Path("<proposals>/.applied/<name>")
+   page = "workflows/<slug>.md"
+   earlier = (applied / "preview" / page).read_bytes()
+   receipt = json.loads((applied / "receipt.json").read_text(encoding="utf-8"))
+   (entry,) = [write for write in receipt["planned_writes"] if write["path"] == page]
+   assert hashlib.sha256(earlier).hexdigest() == entry["post_sha256"], "not the bytes that promotion wrote"
+   ```
+
+   Or take the page from the wiki's git history at the commit that published
+   that version. Never copy it out of `proposal.md`, which shows the content
+   inside a fenced block, not the page's bytes.
 2. Read the live page's sha256:
 
    ```sh
