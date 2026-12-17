@@ -235,6 +235,11 @@ Each is recorded so the origin-alignment record at approval can cite it.
 8. **The invariant audit is US4's last task**, so cut 1 does not remove it.
 9. **An owner change at the pause after US1** that changes a pinned rule
    amends the spec in the same main-session commit (O18), as cycle 14 did.
+10. **A live page without `last_reviewed` is refused by name** (FR-006),
+   added at the pause after US1 from the external review of the spec
+   (2026-12-14). Before, the case fell only under "not a calendar date";
+   the outcome (exit 4) is the same, and the message now names the missing
+   key.
 
 Close target: issue 154, by the hand-opened build PR, and only when every
 acceptance criterion is met (pitch S6); otherwise none. No other issue is
@@ -547,9 +552,6 @@ false`, `merge.method: "merge"`), with: branch
 
 ## Risks
 
-- **memkernel's `434a511` is not in the local checkout.** Mitigation: FR-007's
-  stop and report; the main session reads it at the pause and the owner
-  decides how US1 continues.
 - **The text rules are too strict for a real harness.** A rule M or R refusal
   on an honest record. Mitigation: the owner reviews the rules before code;
   each refusal names field, line and rule; a later minor version may relax a

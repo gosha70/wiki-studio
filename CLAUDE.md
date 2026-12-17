@@ -41,6 +41,7 @@ src/wiki_studio/revisions.py    the read-only git layer of the revision check: r
 src/wiki_studio/nightly.py      the propose-only curation pass: model-free report, link-only drafts with an explicit backend (never promotes or approves)
 src/wiki_studio/ingestor*.py    single-source and multi-page ingest (proposal generation; never writes the wiki)
 src/wiki_studio/promoter.py     THE ONLY MODULE THAT WRITES INTO THE WIKI DIRECTORY (lint-gated, scoped commit, receipt protocol)
+src/wiki_studio/harness_guidance.py the accepted-edit record (version 1), the model-free workflow-page render and its edits; writes nothing (api.propose_guidance stages, lints and proposes)
 src/wiki_studio/wikilock.py     WikiLock: the OS advisory lock beside the resolved wiki that serialises cooperating writers
 src/wiki_studio/querier.py      index-first question answering over wiki pages
 src/wiki_studio/discovery.py    rankers (index-first, fts5), eligibility, the byte budget, the FTS5 probe, RankerConfig, the similar-pages hint

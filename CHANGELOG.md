@@ -33,6 +33,20 @@ uses [Semantic Versioning](https://semver.org/).
   CLI verb, findings kind or MCP tool. See
   [Gate check](https://github.com/gosha70/wiki-studio/blob/main/docs/knowledge-contract.md#gate-check)
   in the contract page.
+- Guidance pages from accepted harness edits, `api.propose_guidance(record,
+  paths, *, by=None)` (issue 154): an accepted edit to a skill or a tool's
+  guidance, given as wiki-studio's accepted-edit record version 1, becomes a
+  proposal for a `workflows/<slug>.md` page (a create with its index and log
+  lines, or an update guarded by the live page's sha256) that cites the
+  harness file, the task and the evidence. Lint runs in a private staging
+  directory before the proposal exists. It never promotes or approves and
+  calls no model; a human reviews the proposal and runs `promote`. The
+  record format is wiki-studio's until the harness epic's patch schema
+  exists. On the command line, `wiki-studio propose --harness-edit FILE`
+  makes the same call (`--promote`, `--name` and `--rationale` are refused
+  with it, exit 4); `info` advertises `formats.harness_edit: 1` and the
+  `harness-guidance` capability. See
+  [Harness guidance pages](https://github.com/gosha70/wiki-studio/blob/main/docs/harness-guidance.md).
 
 ### Changed
 
