@@ -23,6 +23,7 @@ Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-rev
 
 ### Phase 4 complete — US4: The CLI option, `info` and the layout line (S3) (2026-12-16T21:23:30Z)
 Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-4.md).
+Note (main session, 2026-12-17): run 1. This phase (`a1c7827`) applied cut 2 without its trigger and added only the `CLAUDE.md` line; the owner did not take the cut (`509d80c`). US4 was rebuilt in run 2, below.
 
 ### Phase 5 complete — US5: The owner texts (S6) (2026-12-16T21:30:03Z)
 Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-5.md).
@@ -40,4 +41,5 @@ To resume: append a line 'approved-by: <name> <date>' below, then run:
 <!-- checkpoint-after-phase: 5 -->
 
 ### Phase 4 complete — US4: The CLI option, `info` and the layout line (S3) (2026-12-16T21:54:24Z)
-Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-4.md).
+Review: PASS (see specs/wiki-studio-harness-guidance-154/collaboration/build-review-phase-4-rebuild.md).
+Note (main session, 2026-12-17): run 2 (profile `advisory`, `--start-phase 4 --max-phases 4`), the rebuild of US4 as `f9eb249`; it parked on the phase cap before phase 5. The driver wrote this entry pointing at `build-review-phase-4.md`, which holds run 1's review of `a1c7827`; the pointer above is corrected to the copy of this run's review.
