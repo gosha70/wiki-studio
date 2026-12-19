@@ -1,7 +1,7 @@
 {
   "pitch_id": "121-similar-lookup",
   "cycle": "16",
-  "updated_at": "2026-12-19T17:31:47Z",
+  "updated_at": "2026-12-19T17:31:49Z",
   "scopes": [
     {
       "id": "S1",
@@ -40,8 +40,9 @@
     {
       "id": "S6",
       "name": "The MCP tool `similar`, ADR-0003 and the suite, ~3.5-4h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "downhill",
+      "last_updated": "2026-12-19T17:31:49Z",
+      "note": "auto-build: phase 4 started"
     }
   ]
 }

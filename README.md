@@ -722,12 +722,13 @@ pip install 'wiki-studio[mcp]'
 claude mcp add wiki-studio -- wiki-studio-mcp --root /path/to/project --by agent
 ```
 
-`wiki-studio-mcp` serves eight tools over stdio: `find`, `read_page`,
-`propose`, `promote`, `lint`, `info`, `findings` and `review_state`. The
-wiki, the actor (`--by`) and the default ranker are fixed at launch; no tool
-takes a root, directory, backend or actor, and `approve`, `ingest`, `query`,
-`audit-flush` and `init` are not exposed. `--disable-tool promote` is
-propose-only mode: proposals wait for a person to promote and approve them.
+`wiki-studio-mcp` serves nine tools over stdio: `find`, `read_page`,
+`propose`, `promote`, `lint`, `info`, `findings`, `review_state` and
+`similar`. The wiki, the actor (`--by`) and the default ranker are fixed at
+launch; no tool takes a root, directory, backend or actor, and `approve`,
+`ingest`, `query`, `audit-flush` and `init` are not exposed.
+`--disable-tool promote` is propose-only mode: proposals wait for a person
+to promote and approve them.
 An agent that follows the curator persona approves the pages it changed
 through the CLI, at the revision it read, unless the host reserves approval
 for a person, by propose-only mode or by its project's instructions, for
@@ -749,10 +750,12 @@ tool contract: `docs/adr/0003-optional-mcp-dependency-and-tool-contract.md`.
 conformance suite (`python -m conformance.mcp.run --server-cmd
 "wiki-studio-mcp --root {root}"`, twelve cases for each tested protocol
 version, run in CI at the SDK floor and at the newest `mcp<3`) and one
-recorded Claude Code run that passed `check-host-run`
+recorded Claude Code run that passed `check-host-run` at its own commit
 (`conformance/runs/2026-10-29-claude-code-2.1.312/`, Claude Code 2.1.312,
-protocol 2026-07-28; `conformance/runs/README.md`). `docs/compatibility.md`
-lists what has been tested.
+protocol 2026-07-28). That run listed the eight tools of 0.8.0, so it fails
+case 2 at later commits: see "Runs recorded before the ninth tool" in
+[`conformance/runs/README.md`](conformance/runs/README.md).
+`docs/compatibility.md` lists what has been tested.
 
 ## Evidence
 

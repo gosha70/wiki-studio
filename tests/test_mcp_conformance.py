@@ -552,7 +552,7 @@ class TestCheckHostRun(unittest.TestCase):
         self.assertIn("containment is not provable from this run", results[4].detail)
         self.assertIn("exit 7", results[4].detail)
 
-    def test_a_tools_list_without_the_eight_names_fails_case_2(self) -> None:
+    def test_a_tools_list_without_the_nine_names_fails_case_2(self) -> None:
         run_dir = self.record_run()
 
         def drop_promote(record: dict[str, Any]) -> dict[str, Any]:
@@ -562,6 +562,21 @@ class TestCheckHostRun(unittest.TestCase):
 
         self.rewrite_trace(run_dir, drop_promote)
         self.assertEqual(self.statuses(run_dir)[2], run.FAIL)
+
+    def test_an_eight_tool_trace_fails_case_2(self) -> None:
+        """A run recorded before ``similar`` (the runs under conformance/runs/) passes only at its own commit."""
+        run_dir = self.record_run()
+
+        def drop_similar(record: dict[str, Any]) -> dict[str, Any]:
+            if record["method"] == run.METHOD_LIST:
+                record["tool_names"] = [n for n in record["tool_names"] if n != run.TOOL_SIMILAR]
+            return record
+
+        self.rewrite_trace(run_dir, drop_similar)
+        results = {r.number: r for r in run.check_host_run(run_dir)}
+        self.assertEqual(results[2].status, run.FAIL)
+        self.assertIn("expected the nine", results[2].detail)
+        self.assertEqual({n for n, r in results.items() if r.status != run.PASS}, {2})
 
     def test_a_tampered_end_state_or_scenario_fails_case_2(self) -> None:
         run_dir = self.record_run()

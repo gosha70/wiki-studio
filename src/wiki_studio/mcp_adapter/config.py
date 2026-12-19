@@ -36,6 +36,7 @@ TOOL_LINT = "lint"
 TOOL_INFO = "info"
 TOOL_FINDINGS = "findings"
 TOOL_REVIEW_STATE = "review_state"
+TOOL_SIMILAR = "similar"
 TOOL_NAMES: tuple[str, ...] = (
     TOOL_FIND,
     TOOL_READ_PAGE,
@@ -45,6 +46,7 @@ TOOL_NAMES: tuple[str, ...] = (
     TOOL_INFO,
     TOOL_FINDINGS,
     TOOL_REVIEW_STATE,
+    TOOL_SIMILAR,
 )
 
 
@@ -98,7 +100,7 @@ def build_parser() -> argparse.ArgumentParser:
     """The launch flags; every one has a ``WIKI_STUDIO_*`` variable except ``--disable-tool`` and ``--trace``."""
     parser = argparse.ArgumentParser(
         prog=PROG,
-        description="wiki-studio's MCP server over stdio: eight tools over one wiki, fixed at launch.",
+        description="wiki-studio's MCP server over stdio: nine tools over one wiki, fixed at launch.",
     )
     parser.add_argument("--root", type=Path, default=None, help="Project root (WIKI_STUDIO_ROOT).")
     parser.add_argument("--wiki-dir", type=Path, default=None, help="Wiki directory (WIKI_STUDIO_WIKI_DIR).")

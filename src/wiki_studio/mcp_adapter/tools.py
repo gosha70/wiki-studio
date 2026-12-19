@@ -1,6 +1,6 @@
 # Copyright (c) 2026 EGOGE
 # SPDX-License-Identifier: Apache-2.0
-"""The eight MCP tools (FR-035..FR-040): each one call into :mod:`wiki_studio.api`, each result a JSON object.
+"""The nine MCP tools (FR-035..FR-040): each one call into :mod:`wiki_studio.api`, each result a JSON object.
 
 Standard library only: :mod:`.server` registers these methods with the SDK
 and turns their results and errors into tool results. The layout, the actor
@@ -35,6 +35,7 @@ from .config import (
     TOOL_PROPOSE,
     TOOL_READ_PAGE,
     TOOL_REVIEW_STATE,
+    TOOL_SIMILAR,
 )
 
 if TYPE_CHECKING:
@@ -156,6 +157,7 @@ class WikiTools:
             TOOL_INFO: self.info,
             TOOL_FINDINGS: self.findings,
             TOOL_REVIEW_STATE: self.review_state,
+            TOOL_SIMILAR: self.similar,
         }
         return {name: every[name] for name in self.config.tools}
 
@@ -332,3 +334,13 @@ class WikiTools:
                 for s in states
             ]
         }
+
+    def similar(self, path: str) -> dict[str, Any]:
+        """List the pages most like one wiki page (a wiki-relative path): a hint on request, never a check.
+
+        At most 5 index-linked, non-superseded pages of the page's own page
+        type, best first, ranked as propose's similar_pages. Read-only, and no
+        model is called. When the list could not be computed, `error` says why
+        and `pages` is empty.
+        """
+        return api.similar(path, self.config.paths).as_dict()

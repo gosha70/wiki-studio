@@ -256,7 +256,8 @@ it lists the pages most like it, ranked as the `propose` hint ranks them (the
 `similar_pages` of a `create` in `plan.json`). It is a hint on request, never
 a check or an alert: a listed page may have nothing to do with the one asked
 about. On the command line, `wiki-studio similar <page> [--json]` makes the
-same call.
+same call. Over MCP, the `similar` tool of `wiki-studio-mcp` takes the page
+as `path` and returns the same object ([`mcp-adapter.md`](mcp-adapter.md)).
 
 ### The call and its result
 
