@@ -17,3 +17,6 @@ approved-by: gosha70 2026-12-19
 
 ### Phase 2 complete — US2: The function and its tests (S1, S3) (2026-12-19T17:23:45Z)
 Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-2.md).
+
+### Phase 3 complete — US3: The verb, the README and the capability (S2, S3, S4) (2026-12-19T17:31:47Z)
+Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-3.md).
