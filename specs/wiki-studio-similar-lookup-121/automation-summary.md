@@ -26,3 +26,15 @@ Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-revie
 
 ### Phase 5 complete — US5: The comment draft and the invariant audit (S5) (2026-12-19T17:47:05Z)
 Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-5.md).
+
+## Milestone checkpoint — after phase 5 (US5: The comment draft and the invariant audit (S5))
+
+Paused 2026-12-19T17:47:07Z for batched manual testing + retro.
+
+- [ ] Manual testing of phases up to 5 complete
+- [ ] Retro notes recorded
+
+To resume: append a line 'approved-by: <name> <date>' below, then run:
+`scripts/auto-build-loop.sh wiki-studio-similar-lookup-121 --resume`
+
+<!-- checkpoint-after-phase: 5 -->
