@@ -3,7 +3,7 @@ spec_mode: full
 feature_id: wiki-studio-similar-lookup-121
 risk_category: feature
 justification: "A new public function in api.py (a semver-bound surface), a new CLI verb (the verb list and exit codes are a contract, and the legacy shim reads the verb list), an info capability, and a ninth MCP tool that amends ADR-0003's tool contract and moves two tool lists, the adapter's trace and the adapter-agnostic conformance suite from eight tools to nine, with recorded host runs that must stay untouched. The lookup must equal the propose hint's ranking without changing discovery.py, write nothing into the wiki, take no lock and reach no model. The owner reviews the api.similar contract before any code. A full spec pins the parity claim and its limits, every refusal, the tool's single argument and error mapping, every eight-to-nine text site, the per-phase truth rule, the hand-opened PR and the cut path before an unattended run."
-status: draft
+status: approved
 date: 2026-12-18
 collaboration_mode: single
 origin:

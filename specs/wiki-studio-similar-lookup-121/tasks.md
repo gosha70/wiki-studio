@@ -1,6 +1,6 @@
 # Tasks: similar pages on request (issue 121, cycle 16)
 
-<!-- status: draft -->
+<!-- status: approved -->
 <!-- date: 2026-12-18 -->
 <!-- One `## US<n>:` group = one auto-build phase = one commit. [US#]/FR tags trace to spec.md. The (S<n>) tokens in each heading are the pitch scopes the phase moves. One run, US1-US5, starting at phase 1: it pauses after US1 for the owner's review of the api.similar contract and ends at the pause after US5; every resume is a plain `--resume`. The build PR is opened by hand (spec FR-023). -->
 <!-- No session decides a cut; only the owner calls one. A session that reads a cut trigger as met stops and reports; it never drops, shortens or defers a task of its group. A cut is applied only by a spec amendment before a resume (spec FR-024). -->
