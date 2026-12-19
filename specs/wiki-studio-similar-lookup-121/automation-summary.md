@@ -23,3 +23,6 @@ Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-revie
 
 ### Phase 4 complete — US4: The MCP tool, ADR-0003 and the suite (S6) (2026-12-19T17:40:45Z)
 Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-4.md).
+
+### Phase 5 complete — US5: The comment draft and the invariant audit (S5) (2026-12-19T17:47:05Z)
+Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-5.md).
