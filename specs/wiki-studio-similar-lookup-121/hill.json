@@ -1,14 +1,14 @@
 {
   "pitch_id": "121-similar-lookup",
   "cycle": "16",
-  "updated_at": "2026-12-19T17:15:00Z",
+  "updated_at": "2026-12-19T17:23:45Z",
   "scopes": [
     {
       "id": "S1",
       "name": "`api.similar`, ~1-1.5h",
-      "status": "downhill",
-      "last_updated": "2026-12-19T16:49:35Z",
-      "note": "auto-build: phase 1 started"
+      "status": "done",
+      "last_updated": "2026-12-19T17:23:45Z",
+      "note": "auto-build: phase 2 landed 2309c60"
     },
     {
       "id": "S2",
