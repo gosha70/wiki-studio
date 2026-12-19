@@ -47,6 +47,20 @@ uses [Semantic Versioning](https://semver.org/).
   with it, exit 4); `info` advertises `formats.harness_edit: 1` and the
   `harness-guidance` capability. See
   [Harness guidance pages](https://github.com/gosha70/wiki-studio/blob/main/docs/harness-guidance.md).
+- Similar pages on request (issue 121), `api.similar(page, paths)`: for one
+  existing page, up to 5 index-linked, non-superseded pages of its page type
+  most like it, ranked exactly as the propose hint ranks them, the page
+  itself left out. It is read-only and model-free, takes no lock and writes
+  only the search cache, as `find` does. `WIKI_STUDIO_SIMILAR_PAGES` does not
+  apply to it. It is a hint on request, not an alert.
+  `wiki-studio similar <page> [--json]` makes the same call, and
+  `python3 -m wiki_studio similar ...` is now the verb, not a legacy ingest
+  of a file named `similar`. The MCP adapter serves a ninth tool, `similar`
+  (ADR-0003 amended); `--disable-tool similar` restores the eight-tool
+  surface; the 2026-10-29 host run, recorded with eight tools, fails case 2
+  of `check-host-run` at later commits (the 2026-10-28 run already failed
+  case 2 for another reason). See
+  [Similar pages on request](https://github.com/gosha70/wiki-studio/blob/main/docs/consumers.md#any-host-similar-pages-on-request).
 
 ### Changed
 

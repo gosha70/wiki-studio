@@ -55,10 +55,12 @@ from .contract import InfoResult, check_write_contract, describe
 from .discovery import (
     DEFAULT_MAX_CONTEXT_BYTES,
     DEFAULT_RANKER,
+    PAGE_TYPE_KEY,
     DiscoveryWarning,
     IneligiblePage,
     OmittedPage,
     RankerConfig,
+    _read_index,
     describe_discovery,
     resolve_ranker,
     select,
@@ -120,7 +122,7 @@ from .proposal import (
 from .proposal import assign_page_ids as _assign_page_ids
 from .prose_lint import run_prose_lint
 from .querier import DEFAULT_MAX_QUERY_PAGES, DefaultQuerier
-from .review import ReviewState, review_states
+from .review import ReviewState, frontmatter_value, review_states
 from .wiki_state import read_page_content
 from .wikilock import WikiLock
 
@@ -128,7 +130,7 @@ if TYPE_CHECKING:
     import collections.abc
     from collections.abc import Sequence
 
-    from .discovery import SimilarList
+    from .discovery import SimilarList, SimilarPage
     from .health_lint import HealthLintResult
     from .ingestor import Backend
     from .paths import WikiPaths
@@ -168,6 +170,7 @@ __all__ = [
     "QueryResult",
     "ReadResult",
     "ReviewState",
+    "SimilarResult",
     "WikiPatchSet",
     "approve",
     "audit_flush",
@@ -189,6 +192,7 @@ __all__ = [
     "query",
     "read_page",
     "review_state",
+    "similar",
 ]
 
 # ``propose --from``: the optional manifest an agent writes beside its draft, mapping each wiki
@@ -1157,6 +1161,72 @@ def read_page(path: str | os.PathLike[str], paths: WikiPaths) -> ReadResult:
     except UnicodeDecodeError as exc:
         raise ContractViolationError(f"page is not valid UTF-8: {paths.wiki_label}/{rel}: {exc}") from exc
     return ReadResult(path=rel, data=content.data, text=content.text, sha256=content.sha256)
+
+
+# ── similar: the pages most like one page, on request ─────────
+
+
+@dataclass(frozen=True)
+class SimilarResult:
+    """The pages most like one wiki page, best first (at most 5), or ``error`` saying why the list was not computed.
+
+    ``path`` is the page as :func:`read_page` normalises it and ``page_type``
+    its frontmatter value (None when it has none). ``warnings`` are the search
+    cache's, returned here and never emitted.
+    """
+
+    path: str
+    page_type: str | None
+    pages: tuple[SimilarPage, ...]
+    error: str | None
+    warnings: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        """The result as JSON-ready data; ``pages`` has the shape of ``plan.json``'s ``edits[].similar_pages``."""
+        return {
+            "path": self.path,
+            "page_type": self.page_type,
+            "pages": [{"path": p.path, "title": p.title} for p in self.pages],
+            "error": self.error,
+            "warnings": list(self.warnings),
+        }
+
+
+def similar(page: str | os.PathLike[str], paths: WikiPaths) -> SimilarResult:
+    """List the pages most like the existing wiki page ``page``, ranked as :func:`propose`'s hint ranks them.
+
+    A hint on request, never a check or an alert. It is exactly one call to
+    :func:`wiki_studio.discovery.similar_pages` with the page's text and the
+    page itself excluded, so on one wiki state it equals that call. It need
+    not equal the hint the page got when it was proposed: the page is now in
+    the index, where it counts in the word statistics, and other pages may
+    have changed since.
+
+    Raises ``PathOutsideRootError`` (exit 7) for an absolute path, a ``..``
+    escape or a symlink; ``SourceMissingError`` (exit 5) when there is no such
+    page or the wiki has no usable ``index.md``; ``ContractViolationError``
+    (exit 4) when the page is not valid UTF-8. A list that could not be
+    computed (no FTS5, a ranking error) is a result with ``error`` set and no
+    pages, never an exception.
+
+    Takes no lock, calls no model and writes nothing but the search cache, as
+    :func:`find` does. ``WIKI_STUDIO_SIMILAR_PAGES`` turns off the hint, not
+    this call. The contract is in ``docs/consumers.md``.
+    """
+    read = read_page(page, paths)
+    index_md, _index_bytes = _read_index(paths.wiki_dir)
+    if not index_md:
+        raise SourceMissingError(
+            f"{paths.wiki_label}/index.md not found; nothing to find. Run `wiki-studio init` to create the wiki."
+        )
+    listed, notes = similar_pages(paths, read.text, exclude=frozenset({read.path}))
+    return SimilarResult(
+        path=read.path,
+        page_type=frontmatter_value(read.text, PAGE_TYPE_KEY),
+        pages=listed.pages,
+        error=listed.error,
+        warnings=notes,
+    )
 
 
 # ── init ──────────────────────────────────────────────────────

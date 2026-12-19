@@ -32,7 +32,8 @@ from typing import Any
 from unittest.mock import patch
 
 from tests.conftest import FIXTURES_DIR
-from wiki_studio import api, errors
+from wiki_studio import api, discovery, errors
+from wiki_studio.discovery import Fts5Probe
 from wiki_studio.mcp_adapter import EXIT_LAUNCH_ERROR, INSTALL_INSTRUCTION, main
 from wiki_studio.mcp_adapter.config import TOOL_NAMES, LaunchError, describe_launch, parse_launch
 from wiki_studio.mcp_adapter.tools import INTERNAL_ERROR, WikiTools, error_payload
@@ -47,7 +48,7 @@ from wiki_studio.mcp_adapter.trace import (
     WireObserver,
     open_trace,
 )
-from wiki_studio.paths import ENV_ACTOR, ENV_PROPOSALS_DIR, WikiPaths
+from wiki_studio.paths import ENV_ACTOR, ENV_PROPOSALS_DIR, ENV_SIMILAR_PAGES, SIMILAR_PAGES_OFF, WikiPaths
 
 HAS_MCP = importlib.util.find_spec("mcp") is not None
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
@@ -55,6 +56,9 @@ FIXTURE_ROOT = FIXTURES_DIR / "mcp"
 PAGE_ID_RE = re.compile(r"^page_id: pg-[0-9a-f]{32}$", re.MULTILINE)
 DEFAULT_NAME_RE = re.compile(r"^mcp-\d{8}T\d{6}Z-[0-9a-f]{8}$")
 RETRY_PAGE = "decisions/retry-policy.md"
+CACHE_PAGE = "decisions/cache-policy.md"
+# The surface before ``similar``, in its order: what ``--disable-tool similar`` restores.
+EIGHT_TOOLS = ("find", "read_page", "propose", "promote", "lint", "info", "findings", "review_state")
 # FR-036: no tool argument may name a location, a backend, an actor or an escape hatch.
 FORBIDDEN_PROPERTIES = frozenset(
     {
@@ -673,6 +677,7 @@ class TestTrace(FixtureCase):
             "info": tools.info(),
             "findings": tools.findings(),
             "review_state": tools.review_state(),
+            "similar": tools.similar(RETRY_PAGE),
         }
         self.assertEqual(set(results), set(TOOL_NAMES))
         for name, result in results.items():
@@ -683,6 +688,61 @@ class TestTrace(FixtureCase):
             {"ValueError", INTERNAL_ERROR, "PathOutsideRootError", "PromoteValidationError", "OutputWriteError"},
             KNOWN_ERRORS,
         )
+
+
+# ── The similar tool (issue 121) ─────────────────────────────
+
+
+class TestSimilarTool(FixtureCase):
+    """``similar``: one argument, the library's object, the switch ignored, and no path or title in the trace."""
+
+    def test_similar_takes_only_path(self) -> None:
+        self.assertEqual(list(inspect.signature(self.launch().similar).parameters), ["path"])
+        self.assertEqual(TOOL_ARG_KEYS["similar"], {"path"})
+        self.assertTrue(TOOL_ARG_KEYS["similar"].isdisjoint(FORBIDDEN_PROPERTIES))
+
+    def test_similar_returns_the_library_object(self) -> None:
+        result = self.launch().similar(RETRY_PAGE)
+        self.assertEqual(result, api.similar(RETRY_PAGE, self.paths).as_dict())
+        self.assertEqual(set(result), TOOL_RESULT_KEYS["similar"])
+        if discovery.fts5_available().available:
+            self.assertEqual(result["pages"], [{"path": CACHE_PAGE, "title": "Cache Policy"}])
+
+    def test_similar_ignores_the_switch(self) -> None:
+        switched_off = self.launch(env={ENV_SIMILAR_PAGES: SIMILAR_PAGES_OFF})
+        self.assertFalse(switched_off.config.paths.similar_pages)
+        self.assertEqual(switched_off.similar(RETRY_PAGE), self.launch().similar(RETRY_PAGE))
+
+    def test_disable_tool_similar_restores_the_eight(self) -> None:
+        tools = self.launch("--disable-tool", "similar")
+        self.assertEqual(tools.config.tools, EIGHT_TOOLS)
+        self.assertEqual(tuple(tools.registry()), EIGHT_TOOLS)
+        self.assertEqual(tools.info()["adapter"]["tools"], list(EIGHT_TOOLS))
+        self.assertIn(f"tools {', '.join(EIGHT_TOOLS)};", describe_launch(tools.config))
+
+    def test_a_similar_call_is_traced_by_key_names_only(self) -> None:
+        path = self.base / "trace.jsonl"
+        observer = WireObserver(open_trace(path, self.paths))
+        params = {"name": "similar", "arguments": {"path": "decisions/SECRET.md"}}
+        payload = {
+            "path": "decisions/SECRET.md",
+            "page_type": "decision",
+            "pages": [{"path": "decisions/SECRET-2.md", "title": "SECRET title"}],
+            "error": None,
+            "warnings": [],
+        }
+        result = {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": False}
+        observer.inbound(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}).encode())
+        observer.outbound(json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}).encode())
+        observer.close()
+        text = path.read_text(encoding="utf-8")
+        self.assertNotIn("SECRET", text)
+        (record,) = [json.loads(line) for line in text.splitlines()]
+        self.assertEqual((record["tool"], record["outcome"]), ("similar", 0))
+        self.assertEqual((record["arg_keys"], record["unknown_arg_keys"]), (["path"], 0))
+        self.assertEqual(record["result_keys"], ["error", "page_type", "pages", "path", "warnings"])
+        self.assertEqual(record["unknown_result_keys"], 0)
+        self.assertIsNone(record["summary"])
 
 
 # ── Through the SDK's client over stdio ──────────────────────
@@ -722,7 +782,7 @@ class TestServerOverStdio(FixtureCase):
         data = cls.dump(result)
         return bool(data.get("isError")), json.loads(data["content"][0]["text"])
 
-    def test_tools_list_is_exactly_the_eight_with_no_forbidden_argument(self) -> None:
+    def test_tools_list_is_exactly_the_nine_with_no_forbidden_argument(self) -> None:
         async def body(session: Any) -> Any:
             return (await session.list_tools()).tools
 
@@ -731,6 +791,8 @@ class TestServerOverStdio(FixtureCase):
         for tool in tools:
             properties = set(tool["inputSchema"].get("properties", {}))
             self.assertEqual(properties & FORBIDDEN_PROPERTIES, set(), tool["name"])
+        (similar,) = [tool for tool in tools if tool["name"] == "similar"]
+        self.assertEqual(set(similar["inputSchema"]["properties"]), {"path"})
 
     def test_every_tool_and_each_reachable_error_class(self) -> None:
         self.set_auto_approve()
@@ -748,15 +810,17 @@ class TestServerOverStdio(FixtureCase):
             out["info"] = await call("info", {})
             out["findings"] = await call("findings", {})
             out["review_state"] = await call("review_state", {"pages": ["decisions/timeout-policy.md"]})
+            out["similar"] = await call("similar", {"path": RETRY_PAGE})
             out["e_value"] = await call("find", {"question": "x", "max_pages": 6})
             out["e_name"] = await call("promote", {"name": "../x"})
             out["e_outside"] = await call("read_page", {"path": "../notes.md"})
             out["e_missing"] = await call("read_page", {"path": "decisions/none.md"})
+            out["e_similar_missing"] = await call("similar", {"path": "decisions/none.md"})
             out["e_contract"] = await call("propose", {"edits": [], "name": "s2"})
             return out
 
         out = self.run_session(["--by", "alice"], body)
-        for key in ("find", "read", "propose", "promote", "lint", "info", "findings", "review_state"):
+        for key in ("find", "read", "propose", "promote", "lint", "info", "findings", "review_state", "similar"):
             with self.subTest(tool=key):
                 self.assertFalse(self.payload(out[key])[0], self.dump(out[key]))
         self.assertEqual(self.payload(out["promote"])[1]["approved_paths"], ["decisions/timeout-policy.md"])
@@ -767,6 +831,7 @@ class TestServerOverStdio(FixtureCase):
             "e_name": ("ValueError", 1),
             "e_outside": ("PathOutsideRootError", 7),
             "e_missing": ("SourceMissingError", 5),
+            "e_similar_missing": ("SourceMissingError", 5),
             "e_contract": ("ContractViolationError", 4),
             "e_exists": ("OutputWriteError", 6),
         }
@@ -809,6 +874,7 @@ class TestServerOverStdio(FixtureCase):
                 await session.call_tool("info", {}),
                 await session.call_tool("findings", {}),
                 await session.call_tool("review_state", {}),
+                await session.call_tool("similar", {"path": RETRY_PAGE}),
             ]
             return names, refused, others
 
@@ -927,8 +993,47 @@ class TestServerOverStdio(FixtureCase):
 
 
 @unittest.skipUnless(HAS_MCP, "the mcp extra is not installed")
-class TestToolWrapper(unittest.TestCase):
-    """The SDK wrapper: the method's own signature, and an unexpected exception as InternalError."""
+class TestToolWrapper(FixtureCase):
+    """The SDK wrapper: the method's own signature, and errors as error results (an unexpected one InternalError)."""
+
+    def call_similar(self, path: str) -> tuple[bool, dict[str, Any]]:
+        """``similar`` through the SDK wrapper: whether it is an error result, and its payload."""
+        from wiki_studio.mcp_adapter.server import as_tool
+
+        result = as_tool("similar", self.launch().similar)(path=path).model_dump(by_alias=True)
+        return bool(result["isError"]), json.loads(result["content"][0]["text"])
+
+    def test_similar_error_results_use_the_adapter_mapping(self) -> None:
+        (self.wiki / "decisions" / "link.md").symlink_to(self.wiki / RETRY_PAGE)
+        (self.wiki / "decisions" / "latin.md").write_bytes(b"\xff\xfe not UTF-8")
+        cases = {
+            "a missing page": ("decisions/none.md", "SourceMissingError", 5),
+            "outside the wiki": ("../notes.md", "PathOutsideRootError", 7),
+            "an absolute path": (str(self.wiki / RETRY_PAGE), "PathOutsideRootError", 7),
+            "a symlinked page": ("decisions/link.md", "PathOutsideRootError", 7),
+            "a page that is not UTF-8": ("decisions/latin.md", "ContractViolationError", 4),
+        }
+        for label, (path, name, code) in cases.items():
+            with self.subTest(label):
+                self.assert_similar_error(path, name, code)
+        # Last and outside the loop: it removes index.md, which every case above needs.
+        (self.wiki / "index.md").unlink()
+        with self.subTest("no index.md"):
+            self.assert_similar_error(RETRY_PAGE, "SourceMissingError", 5)
+
+    def assert_similar_error(self, path: str, name: str, code: int) -> None:
+        is_error, payload = self.call_similar(path)
+        self.assertTrue(is_error)
+        self.assertEqual(set(payload), {"error", "exit_code", "message"})
+        self.assertEqual((payload["error"], payload["exit_code"]), (name, code))
+
+    def test_similar_without_fts5_is_not_an_error_result(self) -> None:
+        probe = Fts5Probe(available=False, sqlite_version="3.0.0", reason="no such module: fts5")
+        with patch.object(discovery, "fts5_available", return_value=probe):
+            is_error, payload = self.call_similar(RETRY_PAGE)
+        self.assertFalse(is_error)
+        self.assertEqual(payload["error"], "FTS5 not available: no such module: fts5")
+        self.assertEqual(payload["pages"], [])
 
     def test_an_unexpected_exception_is_internal_error_with_the_class_name_only(self) -> None:
         from wiki_studio.mcp_adapter.server import as_tool

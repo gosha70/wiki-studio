@@ -15,7 +15,7 @@ and ``result_keys`` (a ``tools/call``'s argument and result key names) and
 ``summary`` (counts and flags per tool, see :func:`_summary`). Page content,
 question text, edit content and file paths are never traced, and neither is
 any other string the client chooses: ``method`` and ``tool`` are recorded
-only when they are a known request method and one of the eight tools (else
+only when they are a known request method and one of the nine tools (else
 ``"unknown"``), ``arg_keys``, ``result_keys`` and ``tool_names`` keep only
 the names in the tool's own schema, and whatever else a frame carries is
 counted in ``unknown_tool_names``, ``unknown_arg_keys`` and
@@ -51,6 +51,7 @@ from .config import (
     TOOL_PROPOSE,
     TOOL_READ_PAGE,
     TOOL_REVIEW_STATE,
+    TOOL_SIMILAR,
     LaunchError,
 )
 from .tools import INTERNAL_ERROR, WikiTools
@@ -144,6 +145,7 @@ TOOL_RESULT_KEYS: dict[str, frozenset[str]] = {
     ),
     TOOL_FINDINGS: frozenset({"findings_version", "counts", "pages_checked", "findings", "revision_check"}),
     TOOL_REVIEW_STATE: frozenset({"states"}),
+    TOOL_SIMILAR: frozenset({"path", "page_type", "pages", "error", "warnings"}),
 }
 
 
@@ -255,7 +257,7 @@ def _known(names: Any, allowed: frozenset[str]) -> tuple[list[str], int]:
 
 
 def _tool_names(message: dict[str, Any]) -> tuple[list[str] | None, int | None]:
-    """The eight tools a ``tools/list`` result names and the count of other names; (None, None) without a list."""
+    """The nine tools a ``tools/list`` result names and the count of other names; (None, None) without a list."""
     result = message.get("result")
     tools = result.get("tools") if isinstance(result, dict) else None
     if not isinstance(tools, list):

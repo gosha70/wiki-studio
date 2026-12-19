@@ -4,6 +4,7 @@
 - Date: 2026-10-27
 - Issue: [#38](https://github.com/gosha70/wiki-studio/issues/38) (Release C)
 - Feature: `specs/wiki-studio-0-8-0/` (FR-031..FR-042)
+- Amended: 2026-12-19, [#121](https://github.com/gosha70/wiki-studio/issues/121): a ninth tool, `similar`
 
 ## Context
 
@@ -117,11 +118,11 @@ package.
 **Transport.** stdio only. The adapter has no HTTP, no SSE, no resources,
 no prompts and no authentication.
 
-**Surface.** Exactly eight tools: `find`, `read_page`, `propose`, `promote`,
-`lint`, `info`, `findings` and `review_state`. `approve`, `ingest`, `query`,
-`audit-flush` and `init` are not tools, and no flag or variable adds them in
-0.8.0. Each tool is one synchronous call into `wiki_studio.api`, and every
-result is a JSON object.
+**Surface.** Exactly nine tools: `find`, `read_page`, `propose`, `promote`,
+`lint`, `info`, `findings`, `review_state` and `similar`. `approve`,
+`ingest`, `query`, `audit-flush` and `init` are not tools, and no flag or
+variable adds them in 0.8.0. Each tool is one synchronous call into
+`wiki_studio.api`, and every result is a JSON object.
 
 **Arguments.** No tool takes a root, directory, backend, actor or
 escape-hatch argument. A test asserts that no input schema has a property
@@ -139,6 +140,10 @@ The per-tool arguments and results are in `docs/mcp-adapter.md`. In brief:
 
 - **`find`** returns `find --json`'s object; `max_pages` is 1..5, and
   `ranker` overrides the launch default for one call.
+- **`similar`** takes only `path` (wiki-relative, as `read_page`), is
+  read-only, takes no lock, calls no model and returns `api.similar`'s
+  object, which `similar --json` prints; a list that could not be computed is
+  a normal result with `error` set.
 - **`propose`** records `source` and `backend` as `mcp`. It assigns a
   `page_id` to every create. Its default name is
   `mcp-<UTC yyyymmddThhmmssZ>-<8 hex>`.

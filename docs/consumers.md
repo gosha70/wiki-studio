@@ -247,3 +247,155 @@ directories are confined to `--root` (the git toplevel by default);
 `--allow-out-of-repo` lifts that for a deliberate external file. Pages
 inside the wiki may still cite repo-relative `path:` sources; those are
 resolved against `--root`.
+
+## Any host: similar pages on request
+
+`api.similar` is unreleased: it is listed under `[Unreleased]` in the
+[CHANGELOG](../CHANGELOG.md) once it ships. For one page already in the wiki
+it lists the pages most like it, ranked as the `propose` hint ranks them (the
+`similar_pages` of a `create` in `plan.json`). It is a hint on request, never
+a check or an alert: a listed page may have nothing to do with the one asked
+about. On the command line, `wiki-studio similar <page> [--json]` makes the
+same call. Over MCP, the `similar` tool of `wiki-studio-mcp` takes the page
+as `path` and returns the same object ([`mcp-adapter.md`](mcp-adapter.md)).
+
+### The call and its result
+
+```python
+def similar(page: str | os.PathLike[str], paths: WikiPaths) -> SimilarResult: ...
+
+@dataclass(frozen=True)
+class SimilarResult:
+    path: str                                 # the page, wiki-relative and normalised as read_page does
+    page_type: str | None                     # the page's page_type as the hint reads it
+    pages: tuple[discovery.SimilarPage, ...]  # best first, at most 5; each has path and title
+    error: str | None                         # None, or why the list was not computed (the hint's text)
+    warnings: tuple[str, ...]                 # search cache warnings
+```
+
+`page` and `paths` are the only parameters: the number of pages, the ranker,
+a page cap, a byte budget and an on/off switch cannot be passed. `warnings`
+are returned to the caller and never emitted as Python warnings.
+
+`as_dict()` returns the same result as JSON-ready data, keys in this order:
+
+```text
+{"path", "page_type", "pages": [{"path", "title"}], "error", "warnings": [...]}
+```
+
+`pages` has exactly the shape of `edits[].similar_pages` in `plan.json`
+([`patch-set-format.md`](patch-set-format.md)). There is no score: the ranker
+returns an order, not a number.
+
+### The rule
+
+With `rel` the normalised path and `text` the page's text as `api.read_page`
+read it, `api.similar` makes exactly one ranking call and returns its list,
+error and warnings unchanged:
+
+```python
+discovery.similar_pages(paths, text, exclude=frozenset({rel}))
+```
+
+This is the function the hint calls, so the ranker, the query (the
+frontmatter title, one space, the body), which pages are eligible, the
+page-type rule, the limit of 5 and the behaviour without FTS5 are the hint's.
+
+**What is claimed.** On one wiki state (the same index-linked pages with the
+same bytes, and the same search cache path), `api.similar(page, paths)`
+equals that call.
+
+**What is not claimed.** The list need not equal the hint the page got when
+it was proposed. Then the page was not in the wiki. Now it is indexed, so its
+words count in the ranker's (bm25) word statistics, and it is dropped only
+after the ranking; other pages may also have been added, changed or
+superseded since. The [similar-pages study](../eval/similar/README.md)
+measured the hint's case, with the query page left out of the index. This is
+the one difference between what was measured and what the lookup does; its
+effect has not been measured.
+
+**A copy of the page.** Let P be a page in the wiki, and Q a `create` under
+another path with P's `page_type`, frontmatter `title` and body. Q is
+proposed with the hint on, and its proposal edits no other content page (an
+`index.md` or `log.md` append is allowed). Proposing Q changes nothing the
+ranking reads, so on one wiki state Q's hint and P's lookup rank the same
+pages with the same query:
+
+- **The rule:** Q's hint with P removed is the start of P's lookup, in the
+  same order. When P is in Q's hint, the hint holds P and the lookup's first
+  4 pages; otherwise it equals the lookup's first 5. Either list is shorter
+  when fewer pages match.
+- **Not a rule:** that P comes first in Q's hint. bm25 normalises by length
+  and weights the fields, so a denser page can outrank an identical copy.
+
+### Refusals and exit codes
+
+Checked in this order. A refusal raises an existing error class, whose exit
+code is the one shown, and writes nothing. The last three rows are results,
+not refusals.
+
+| Case | Raised | Exit code |
+|---|---|---|
+| `page` is absolute, is `.`, or escapes the wiki with `..` | `PathOutsideRootError` | 7 |
+| a symlink on `page`'s path | `PathOutsideRootError` | 7 |
+| no such page, or it cannot be read | `SourceMissingError` | 5 |
+| the page is not valid UTF-8 | `ContractViolationError` | 4 |
+| no usable `index.md`: missing, not a regular file (a symlink included), unreadable, not UTF-8 or empty | `SourceMissingError`, with `find`'s message | 5 |
+| FTS5 is not available | nothing: `pages` is empty, `error` is `FTS5 not available: <reason>` | 0 |
+| the ranking raises `ContractViolationError` or `sqlite3.Error` (for example, a `WikiPaths` built directly with the search cache inside the wiki) | nothing: `pages` is empty, `error` is `not computed: <class>` | 0 |
+| the search cache cannot be used | nothing: the pages are ranked in memory, with one entry in `warnings` | 0 |
+
+A list that could not be computed is a result, never an exception, and there
+is no fallback to the `index-first` ranker. Check `error` before reading an
+empty `pages` as "nothing similar".
+
+A mistyped `WIKI_STUDIO_SIMILAR_PAGES` fails earlier, while the paths are
+built, as it does for every call: `WikiPaths.for_root` and
+`WikiPaths.resolve` raise `ValueError`, and the CLI exits 1.
+
+### Edges
+
+- **Nothing to list.** When no other index-linked, non-superseded page of the
+  page's type matches, `pages` is empty and `error` is None.
+- **No `page_type`.** A page without one is compared with the other pages
+  without one, as in the hint.
+- **A superseded page, or one `index.md` does not link,** can be looked up
+  like any other. It is never listed for another page, so the older page of a
+  `superseded_by` pair never appears in a list.
+- **`index.md` and `log.md`** are accepted, as `api.read_page` accepts them,
+  and never listed.
+- **The page itself** is left out by its normalised path. Index links are
+  normalised the same way, so a page linked as `./decisions/x.md` is left out
+  too.
+- **Letter case.** Give the path as `index.md` links it (as `read` and the
+  hint's lines print it). On a case-insensitive file system another letter
+  case reads the same file but does not equal the page's index link, so the
+  page can list itself first: `decisions/Retry-Backoff.md` can list
+  `decisions/retry-backoff.md`.
+- **The off switch does not apply.** `WIKI_STUDIO_SIMILAR_PAGES=off` (or
+  `similar_pages=False` on the paths) turns off the hint in `propose`, not a
+  lookup someone asked for.
+- **The figures are the hint's.** Any figure given for the lookup, in the
+  README or elsewhere, comes from the
+  [hint's measurement](../eval/similar/report.md), with the one difference
+  stated under "The rule". Nothing new was measured for the lookup.
+
+### What it reads and writes
+
+It reads the page once for the query, `index.md` for the check above, and,
+through the ranking, `index.md`, the pages it links and the wiki's manifest
+(its `wiki_id` identifies the search cache).
+
+It writes only the search cache (beside the wiki by default, or where
+`--search-cache` or `WIKI_STUDIO_SEARCH_CACHE` puts it), through
+`search_index.py` and only when FTS5 is available, as `find` does with the
+`fts5` ranker.
+Nothing in the wiki directory changes, and no proposal, query log or ingest
+log is written. It takes no wiki lock, resolves no backend and calls no
+model.
+
+It is one page per call, and it is not an alert. Nothing runs unless asked,
+and nothing is flagged or counted in `findings`, `nightly` or `lint`. Do not
+loop it over every page to find duplicates: the
+[duplicate-audit study](../eval/duplicate_audit/report.md) measured a rule of
+that kind, and it flagged 284 pairs to find 6 of the 8 real ones.

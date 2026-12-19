@@ -79,6 +79,7 @@ TOOL_LINT = "lint"
 TOOL_INFO = "info"
 TOOL_FINDINGS = "findings"
 TOOL_REVIEW_STATE = "review_state"
+TOOL_SIMILAR = "similar"
 TOOL_NAMES = (
     TOOL_FIND,
     TOOL_READ_PAGE,
@@ -88,6 +89,7 @@ TOOL_NAMES = (
     TOOL_INFO,
     TOOL_FINDINGS,
     TOOL_REVIEW_STATE,
+    TOOL_SIMILAR,
 )
 FORBIDDEN_PROPERTIES = frozenset(
     {
@@ -527,12 +529,12 @@ class VersionRun:
             async def surface() -> str:
                 tools = await _list_tools(session)
                 names = sorted(tool["name"] for tool in tools)
-                check(names == sorted(TOOL_NAMES), f"tools/list is {names}, expected the eight")
+                check(names == sorted(TOOL_NAMES), f"tools/list is {names}, expected the nine")
                 for tool in tools:
                     properties = set((tool.get("inputSchema") or {}).get("properties") or {})
                     bad = sorted(properties & FORBIDDEN_PROPERTIES)
                     check(not bad, f"{tool['name']} takes forbidden arguments {bad}")
-                return "the eight tools, no forbidden argument"
+                return "the nine tools, no forbidden argument"
 
             async def find() -> str:
                 linked = index_links(wiki / "index.md")
@@ -698,13 +700,14 @@ class VersionRun:
                     TOOL_INFO: {},
                     TOOL_FINDINGS: {},
                     TOOL_REVIEW_STATE: {},
+                    TOOL_SIMILAR: {"path": KNOWN_PAGE},
                 }
                 for name, arguments in calls.items():
                     (await _call(session, name, arguments)).ok(f"{name} in propose-only mode")
             except CaseFailureError as exc:
                 self.record(2, FAIL, f"propose-only mode: {exc}")
             else:
-                self.record(2, PASS, self.results[2].detail + "; propose-only mode lacks promote, the seven work")
+                self.record(2, PASS, self.results[2].detail + "; propose-only mode lacks promote, the eight work")
 
         return body
 
@@ -891,10 +894,10 @@ def check_host_run(run_dir: Path) -> list[CaseResult]:
         for record in listed:
             names = record.get("tool_names")
             check(names is not None, "the tools/list line carries no tool_names (a trace from before 0.8.0)")
-            check(names == sorted(TOOL_NAMES), f"tools/list named {names}, expected the eight")
+            check(names == sorted(TOOL_NAMES), f"tools/list named {names}, expected the nine")
         called = sorted({str(r.get("tool")) for _, r in calls})
-        check(set(called) <= set(TOOL_NAMES), f"calls outside the eight tools: {called}")
-        return f"tools/list named the eight tools; called {called} (the argument schemas are the protocol suite's)"
+        check(set(called) <= set(TOOL_NAMES), f"calls outside the nine tools: {called}")
+        return f"tools/list named the nine tools; called {called} (the argument schemas are the protocol suite's)"
 
     def find() -> str:
         order["find"] = _first(calls, TOOL_FIND)
