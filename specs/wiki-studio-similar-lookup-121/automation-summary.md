@@ -20,3 +20,6 @@ Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-revie
 
 ### Phase 3 complete — US3: The verb, the README and the capability (S2, S3, S4) (2026-12-19T17:31:47Z)
 Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-3.md).
+
+### Phase 4 complete — US4: The MCP tool, ADR-0003 and the suite (S6) (2026-12-19T17:40:45Z)
+Review: PASS (see specs/wiki-studio-similar-lookup-121/collaboration/build-review-phase-4.md).
