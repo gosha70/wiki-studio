@@ -88,6 +88,7 @@ class TestApiInfo(ManifestCase):
                 "nightly",
                 "gate-check",
                 "harness-guidance",
+                "similar-lookup",
             ),
         )
         self.assertEqual(
@@ -244,6 +245,7 @@ class TestAdvertisedContract(ManifestCase):
             "harness-guidance": lambda: (
                 callable(api.propose_guidance) and "harness_edit" in data["formats"] and "propose" in _VERBS
             ),
+            "similar-lookup": lambda: callable(api.similar) and "similar" in _VERBS,
         }
         for capability in CAPABILITIES:
             with self.subTest(capability):

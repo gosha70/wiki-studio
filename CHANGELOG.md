@@ -52,7 +52,10 @@ uses [Semantic Versioning](https://semver.org/).
   most like it, ranked exactly as the propose hint ranks them, the page
   itself left out. It is read-only and model-free, takes no lock and writes
   only the search cache, as `find` does. `WIKI_STUDIO_SIMILAR_PAGES` does not
-  apply to it. It is a hint on request, not an alert. See
+  apply to it. It is a hint on request, not an alert.
+  `wiki-studio similar <page> [--json]` makes the same call, and
+  `python3 -m wiki_studio similar ...` is now the verb, not a legacy ingest
+  of a file named `similar`. See
   [Similar pages on request](https://github.com/gosha70/wiki-studio/blob/main/docs/consumers.md#any-host-similar-pages-on-request).
 
 ### Changed

@@ -40,6 +40,7 @@ _VERBS = (
     "propose",
     "find",
     "read",
+    "similar",
 )
 
 _PAGE = (

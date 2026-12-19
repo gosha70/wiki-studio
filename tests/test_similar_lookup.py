@@ -1,11 +1,12 @@
 # Copyright (c) 2026 EGOGE
 # SPDX-License-Identifier: Apache-2.0
-"""Similar pages on request (issue 121, cycle 16): ``api.similar`` (FR-008, FR-010, FR-011).
+"""Similar pages on request (issue 121, cycle 16): ``api.similar`` and its verb (FR-008, FR-010 to FR-012, FR-015).
 
 The parity cases compare the lookup of a page with ``discovery.similar_pages`` on the same wiki state, and with the
 hint a copy of the page gets from ``propose``. The rest check what is never listed, the lists that cannot be computed,
-the refusals, the edges, the switch, and that a lookup writes only the search cache. Cases that rank skip, with the
-reason, without FTS5.
+the refusals, the edges, the switch, and that a lookup writes only the search cache. The CLI cases check what
+``wiki-studio similar`` prints on each stream, its exit codes, its help and the README's command lines. Cases that
+rank skip, with the reason, without FTS5.
 """
 
 from __future__ import annotations
@@ -13,12 +14,16 @@ from __future__ import annotations
 import dataclasses
 import inspect
 import json
+import os
+import re
+import shlex
 import sqlite3
 import unittest
 import warnings
 from typing import TYPE_CHECKING, Any
 from unittest import mock
 
+from tests.conftest import run_cli
 from tests.test_similar_pages import (
     BACKOFF,
     BACKOFF_BODY,
@@ -33,6 +38,7 @@ from tests.test_similar_pages import (
     NO_FTS5,
     NO_FTS5_REASON,
     NOT_COMPUTED,
+    REPO_ROOT,
     SUPERSEDED,
     UNLINKED,
     WARMUP,
@@ -45,7 +51,7 @@ from tests.test_similar_pages import (
     snapshot,
     stem,
 )
-from wiki_studio import api, discovery
+from wiki_studio import api, cli, discovery
 from wiki_studio.discovery import (
     PAGE_TYPE_KEY,
     SIMILAR_PAGES_K,
@@ -62,13 +68,15 @@ from wiki_studio.errors import (
     SourceMissingError,
 )
 from wiki_studio.ingestor_multi import SIMILAR_PAGES_KEY
-from wiki_studio.paths import WikiPaths
+from wiki_studio.paths import ENV_SIMILAR_PAGES, WikiPaths
 from wiki_studio.proposal import PageEdit
 from wiki_studio.review import frontmatter_page_id, frontmatter_value, superseded_by
 from wiki_studio.search_index import build_document, question_tokens
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from tests.conftest import CliResult
 
 TITLE_KEY = "title"
 SLUG_KEY = "slug"
@@ -421,6 +429,148 @@ class SurfaceTest(unittest.TestCase):
         self.assertEqual(data["pages"], [{"path": JITTER, "title": "Retry backoff jitter"}])
         self.assertEqual(data["warnings"], ["a note"])
         self.assertEqual(json.loads(json.dumps(data)), data)
+
+
+# ── The verb (FR-012, FR-015) ───────────────────────────────────
+
+VERB = "similar"
+README_HEADING = "### `wiki-studio similar <page>`"
+
+
+class _VerbCase(_LookupCase):
+    """The parity fixture, looked up through ``cli.main`` in process."""
+
+    def cli(self, *argv: str) -> CliResult:
+        return run_cli("--root", str(self.root), *argv)
+
+    def similar(self, *argv: str) -> CliResult:
+        return self.cli(VERB, *argv)
+
+
+@unittest.skipUnless(FTS5.available, NO_FTS5)
+class VerbListTest(_VerbCase):
+    """What the verb prints for a computed list, in both forms."""
+
+    def test_text_form_numbers_each_page_with_path_and_title(self) -> None:
+        result = self.similar(BACKOFF)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        pages = self.lookup().pages
+        self.assertEqual(len(pages), SIMILAR_PAGES_K)
+        expected = [f"{rank}. {page.path}  {page.title}" for rank, page in enumerate(pages, start=1)]
+        self.assertEqual(result.stdout.splitlines(), expected)
+        self.assertEqual(expected[0], f"1. {JITTER}  Retry backoff jitter")
+
+    def test_json_form_is_the_library_object(self) -> None:
+        result = self.similar(BACKOFF, "--json")
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(json.loads(result.stdout), self.lookup().as_dict())
+
+    def test_an_empty_list_prints_one_line(self) -> None:
+        add_pages(self.paths, {CONCEPT: concept(CONCEPT, "Retry backoff", BACKOFF_BODY)})
+        result = self.similar(CONCEPT)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(result.stdout, f"{cli.SIMILAR_NONE_LINE}\n")
+
+    def test_a_cache_warning_goes_to_stderr(self) -> None:
+        paths = self.unusable_cache()
+        [warning] = self.lookup(paths=paths).warnings
+        usable = self.similar(BACKOFF)
+        for form in ((), ("--json",)):
+            with self.subTest(form=form):
+                result = self.similar(BACKOFF, "--search-cache", str(paths.search_cache_file()), *form)
+                self.assertEqual((result.returncode, result.stderr), (0, f"warning: {warning}\n"))
+                if form:
+                    self.assertEqual(json.loads(result.stdout)["warnings"], [warning])
+                else:
+                    self.assertEqual(result.stdout, usable.stdout)
+
+    def test_the_switch_does_not_change_the_verb(self) -> None:
+        expected = self.similar(BACKOFF)
+        self.assertTrue(expected.stdout)
+        with mock.patch.dict(os.environ, {ENV_SIMILAR_PAGES: "off"}):
+            self.assertEqual(self.similar(BACKOFF), expected)
+        with mock.patch.dict(os.environ, {ENV_SIMILAR_PAGES: "of"}):
+            mistyped = self.similar(BACKOFF)
+        self.assertEqual((mistyped.returncode, mistyped.stdout), (1, ""))
+        self.assertIn(ENV_SIMILAR_PAGES, mistyped.stderr)
+
+    def test_each_listed_path_reads_with_read(self) -> None:
+        lines = self.similar(BACKOFF).stdout.splitlines()
+        self.assertEqual(len(lines), SIMILAR_PAGES_K)
+        for line in lines:
+            path = line.split(". ", 1)[1].split("  ", 1)[0]
+            with self.subTest(path=path):
+                read = self.cli("read", path)
+                self.assertEqual((read.returncode, read.stdout), (0, self.text(path)))
+
+
+class VerbOutcomeTest(_VerbCase):
+    """A list that is not computed and the refusals; neither needs FTS5."""
+
+    def test_not_computed_prints_the_line_and_exits_0(self) -> None:
+        probe = Fts5Probe(available=False, sqlite_version="3.0.0", reason=NO_FTS5_REASON)
+        error = f"FTS5 not available: {NO_FTS5_REASON}"
+        with mock.patch.object(discovery, "fts5_available", return_value=probe):
+            text, as_json = self.similar(BACKOFF), self.similar(BACKOFF, "--json")
+        for result in (text, as_json):
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stderr, f"similar: {BACKOFF}: not computed ({error})\n")
+        self.assertEqual(text.stdout, "")
+        data = json.loads(as_json.stdout)
+        self.assertEqual((data["error"], data["pages"]), (error, []))
+
+    def test_cli_refusal_exit_codes(self) -> None:
+        (self.paths.wiki_dir / "decisions" / "latin.md").write_bytes(NOT_UTF8)
+        for page, exit_code in (
+            ("decisions/nope.md", 5),
+            ("../x.md", 7),
+            (str(self.paths.wiki_dir / BACKOFF), 7),
+            ("decisions/latin.md", 4),
+        ):
+            with self.subTest(page=page):
+                self.assert_refused(page, exit_code)
+        (self.paths.wiki_dir / INDEX_MD).unlink()
+        with self.subTest("no index.md"):
+            self.assert_refused(BACKOFF, 5)
+
+    def assert_refused(self, page: str, exit_code: int) -> None:
+        result = self.similar(page)
+        self.assertEqual((result.returncode, result.stdout), (exit_code, ""))
+        self.assertTrue(result.stderr.startswith("error: "), result.stderr)
+
+
+class VerbSurfaceTest(unittest.TestCase):
+    """The verb's name, its help and the command lines the README shows."""
+
+    def test_similar_is_a_verb_not_a_legacy_source(self) -> None:
+        argv = [VERB, "x.md"]
+        self.assertEqual(cli._inject_legacy_v1_prefix(argv), argv)
+
+    def test_help_names_the_rule(self) -> None:
+        result = run_cli(VERB, "--help")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = " ".join(result.stdout.split())
+        for needle in (f"up to {SIMILAR_PAGES_K}", "page type", "hint", "--json"):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, text)
+        for flag in ("--ranker", "--max-pages", "--max-bytes"):
+            with self.subTest(flag=flag):
+                self.assertNotIn(flag, text)
+
+    def test_readme_similar_lines_parse(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        _before, heading, rest = readme.partition(f"{README_HEADING}\n")
+        self.assertTrue(heading, "the README section is missing")
+        section = heading + re.split(r"^#{2,3} ", rest, maxsplit=1, flags=re.MULTILINE)[0]
+        commands = re.findall(r"wiki-studio similar[^`\n]*", section)
+        self.assertGreaterEqual(len(commands), 3, "the heading and both forms")
+        parsed = []
+        for command in commands:
+            with self.subTest(command=command):
+                args = cli._build_arg_parser().parse_args(shlex.split(command.replace("<page>", BACKOFF))[1:])
+                self.assertEqual((args.verb, args.page), (VERB, BACKOFF))
+                parsed.append(args.json)
+        self.assertEqual(set(parsed), {False, True})
 
 
 if __name__ == "__main__":

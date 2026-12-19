@@ -480,6 +480,54 @@ page is loaded and a warning goes to stderr.
 the wiki from a shell with no model backend; `docs/agent-arm/` holds a ready
 arm for memkernel's lifecycle suite built on them (issue #10).
 
+### `wiki-studio similar <page>`
+
+Lists up to 5 pages most like one page already in the wiki, best first. The
+list is ranked as `propose`'s `similar:` hint is: the `fts5` ranker, the
+page's title and body as the query, and only index-linked, non-superseded
+pages of the page's own page type. The page itself is left out.
+
+```bash
+wiki-studio similar decisions/retry-backoff.md
+wiki-studio similar decisions/retry-backoff.md --json
+```
+
+It is a hint on request, not a check or an alert. Nothing is flagged or
+counted, and unrelated pages are listed beside any real match. A ruling that
+only moves where something lives shares few words with the page it replaces
+and is likely missed.
+
+Nothing new was measured for the lookup. The figures are the hint's, on
+development data with no held-out set: the partner page was in the top 5 in
+11 of 13 tries, and in 1 of the 3 tries where the new page supersedes an old
+one ([report](eval/similar/report.md)). One thing differs from what was
+measured. The hint ranked a page that was not yet in the wiki, while a
+looked-up page is indexed, so its own words count in the ranker's word
+statistics. The effect of that has not been measured.
+
+Give the path as `index.md` links it (as `read` and the hint's lines print
+it). On a case-insensitive file system another letter case reads the same
+file but does not equal the page's index link, so the page can list itself
+first.
+
+The text form prints one `<rank>. <path>  <title>` line per page, or one line
+saying that no page matched. `--json` prints one object: `path`, `page_type`,
+`pages` (`path`, `title`), `error`, `warnings`. When the list cannot be
+computed (this Python's SQLite has no FTS5, for example), stderr gets
+`similar: <path>: not computed (<reason>)`, the text form prints nothing on
+stdout, and the exit code is still 0.
+
+It reads the wiki, calls no model and writes only the search cache, as `find`
+does. `WIKI_STUDIO_SIMILAR_PAGES=off` does not apply.
+
+| Exit code | When |
+|---|---|
+| 0 | listed, nothing matched, or not computed |
+| 1 | a mistyped `WIKI_STUDIO_SIMILAR_PAGES` |
+| 4 | the page is not valid UTF-8 |
+| 5 | no such page, or no usable `index.md` |
+| 7 | the path is absolute, leaves the wiki or passes through a symlink |
+
 ## Exit codes
 
 | Code | Meaning |
@@ -530,7 +578,7 @@ redacted fingerprint of it unless `--debug-unsafe-output` is given.
 | `WIKI_STUDIO_SOURCE_ROOTS` | `os.pathsep`-separated directories outside the root that local links in pages may reference (see Layout); each is also a repository `findings` searches for cited commits (`docs/knowledge-contract.md`, Findings) |
 | `WIKI_STUDIO_RANKER` | the ranker `find` and `query` use when `--ranker` is not given: `fts5` or `index-first` (default `fts5`) |
 | `WIKI_STUDIO_SEARCH_CACHE` | where the `fts5` ranker keeps its search cache when `--search-cache` is not given (default beside the lock file; never inside the wiki; see Layout) |
-| `WIKI_STUDIO_SIMILAR_PAGES` | `on` (default when unset or empty; a value of only spaces is not empty and is refused) or `off`, in any case: whether `propose` lists similar pages for each `create` (see `propose --from`); read by both `WikiPaths.resolve` and `WikiPaths.for_root` when no value is passed; any other value exits 1 on the CLI and raises `ValueError` in library calls |
+| `WIKI_STUDIO_SIMILAR_PAGES` | `on` (default when unset or empty; a value of only spaces is not empty and is refused) or `off`, in any case: whether `propose` lists similar pages for each `create` (see `propose --from`); read by both `WikiPaths.resolve` and `WikiPaths.for_root` when no value is passed; any other value exits 1 on the CLI and raises `ValueError` in library calls; an explicit `similar` lookup ignores it |
 | `WIKI_STUDIO_ACTOR` | who proposes or promotes when `--by` is not given, recorded with source `env` (attribution, not authentication) |
 | `WIKI_STUDIO_BACKEND` | default backend name |
 | `WIKI_STUDIO_ENABLE_PI` | `1` adds `pi` to the auto-detect order |

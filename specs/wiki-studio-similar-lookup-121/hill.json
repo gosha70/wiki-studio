@@ -1,7 +1,7 @@
 {
   "pitch_id": "121-similar-lookup",
   "cycle": "16",
-  "updated_at": "2026-12-19T17:23:45Z",
+  "updated_at": "2026-12-19T17:23:47Z",
   "scopes": [
     {
       "id": "S1",
@@ -13,8 +13,9 @@
     {
       "id": "S2",
       "name": "The `similar` verb, ~1-1.5h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "downhill",
+      "last_updated": "2026-12-19T17:23:47Z",
+      "note": "auto-build: phase 3 started"
     },
     {
       "id": "S3",
@@ -26,8 +27,9 @@
     {
       "id": "S4",
       "name": "Documents, capability and CHANGELOG, ~1.5-2h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "downhill",
+      "last_updated": "2026-12-19T17:23:47Z",
+      "note": "auto-build: phase 3 started"
     },
     {
       "id": "S5",

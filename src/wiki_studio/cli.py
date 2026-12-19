@@ -184,7 +184,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         prog="wiki-studio",
         description=(
             "Karpathy-pattern LLM Wiki maintainer. Verbs: "
-            "init|ingest|propose|promote|approve|read|query|find|lint|findings|nightly|audit-flush|info. "
+            "init|ingest|propose|promote|approve|read|query|find|similar|lint|findings|nightly|audit-flush|info. "
             "``wiki-studio <verb> --help`` for per-verb help."
         ),
         epilog=(
@@ -620,6 +620,20 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     p_find.add_argument("--json", action="store_true", help="Print the result as one JSON object.")
     _add_discovery_flags(p_find)
+
+    # ── similar ────────────────────────────────────────────────
+    similar_help = (
+        f"List up to {discovery.SIMILAR_PAGES_K} index-linked, non-superseded pages of the page's own page type "
+        "most like it, best first, ranked as propose's 'similar:' lines are. A hint on request, never a check: "
+        "unrelated pages are listed beside any real match. Reads only, calls no model and writes only the search "
+        f"cache; {ENV_SIMILAR_PAGES} does not apply. A list that could not be computed is reported on stderr and "
+        "exits 0."
+    )
+    p_similar = sub.add_parser("similar", parents=[common], help=similar_help, description=similar_help)
+    p_similar.add_argument("page", help="Wiki-relative page path, as index.md links it.")
+    p_similar.add_argument(
+        "--json", action="store_true", help="Print path, page_type, pages, error and warnings as one JSON object."
+    )
 
     return parser
 
@@ -1167,6 +1181,28 @@ def _do_find(args: argparse.Namespace) -> int:
     return 0
 
 
+SIMILAR_NONE_LINE = "no other index-linked, non-superseded page of this page type matched."
+
+
+def _do_similar(args: argparse.Namespace) -> int:
+    """The pages most like one existing page, a hint on request; a list not computed is a notice, not an error."""
+    result = api.similar(args.page, _paths_from_args(args))
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if result.error is not None:
+        print(f"similar: {result.path}: not computed ({result.error})", file=sys.stderr)
+    if args.json:
+        print(json.dumps(result.as_dict(), indent=2))
+        return 0
+    if result.error is not None:
+        return 0
+    for rank, page in enumerate(result.pages, start=1):
+        print(f"{rank}. {page.path}  {page.title}")
+    if not result.pages:
+        print(SIMILAR_NONE_LINE)
+    return 0
+
+
 _VERBS = (
     "ingest",
     "promote",
@@ -1181,6 +1217,7 @@ _VERBS = (
     "propose",
     "find",
     "read",
+    "similar",
 )
 
 # Global options that take a value; their value is not a positional for the legacy shim.
@@ -1263,6 +1300,7 @@ def main(argv: list[str] | None = None) -> int:
         "propose": _do_propose,
         "find": _do_find,
         "read": _do_read,
+        "similar": _do_similar,
     }
     handler = dispatch.get(args.verb)
     if handler is None:
