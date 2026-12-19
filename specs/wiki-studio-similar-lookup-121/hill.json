@@ -1,7 +1,7 @@
 {
   "pitch_id": "121-similar-lookup",
   "cycle": "16",
-  "updated_at": "2026-12-19T17:40:46Z",
+  "updated_at": "2026-12-19T17:40:47Z",
   "scopes": [
     {
       "id": "S1",
@@ -34,8 +34,9 @@
     {
       "id": "S5",
       "name": "Issue 121's final-comment draft, ~0.5h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "downhill",
+      "last_updated": "2026-12-19T17:40:47Z",
+      "note": "auto-build: phase 5 started"
     },
     {
       "id": "S6",
