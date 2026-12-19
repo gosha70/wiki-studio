@@ -1012,16 +1012,20 @@ class TestToolWrapper(FixtureCase):
             "an absolute path": (str(self.wiki / RETRY_PAGE), "PathOutsideRootError", 7),
             "a symlinked page": ("decisions/link.md", "PathOutsideRootError", 7),
             "a page that is not UTF-8": ("decisions/latin.md", "ContractViolationError", 4),
-            "no index.md": (RETRY_PAGE, "SourceMissingError", 5),
         }
         for label, (path, name, code) in cases.items():
             with self.subTest(label):
-                if label == "no index.md":
-                    (self.wiki / "index.md").unlink()
-                is_error, payload = self.call_similar(path)
-                self.assertTrue(is_error)
-                self.assertEqual(set(payload), {"error", "exit_code", "message"})
-                self.assertEqual((payload["error"], payload["exit_code"]), (name, code))
+                self.assert_similar_error(path, name, code)
+        # Last and outside the loop: it removes index.md, which every case above needs.
+        (self.wiki / "index.md").unlink()
+        with self.subTest("no index.md"):
+            self.assert_similar_error(RETRY_PAGE, "SourceMissingError", 5)
+
+    def assert_similar_error(self, path: str, name: str, code: int) -> None:
+        is_error, payload = self.call_similar(path)
+        self.assertTrue(is_error)
+        self.assertEqual(set(payload), {"error", "exit_code", "message"})
+        self.assertEqual((payload["error"], payload["exit_code"]), (name, code))
 
     def test_similar_without_fts5_is_not_an_error_result(self) -> None:
         probe = Fts5Probe(available=False, sqlite_version="3.0.0", reason="no such module: fts5")
