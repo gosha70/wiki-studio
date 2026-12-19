@@ -1,7 +1,7 @@
 {
   "pitch_id": "121-similar-lookup",
   "cycle": "16",
-  "updated_at": "2026-12-19T17:23:47Z",
+  "updated_at": "2026-12-19T17:31:47Z",
   "scopes": [
     {
       "id": "S1",
@@ -13,23 +13,23 @@
     {
       "id": "S2",
       "name": "The `similar` verb, ~1-1.5h",
-      "status": "downhill",
-      "last_updated": "2026-12-19T17:23:47Z",
-      "note": "auto-build: phase 3 started"
+      "status": "done",
+      "last_updated": "2026-12-19T17:31:47Z",
+      "note": "auto-build: phase 3 landed 2a15d46"
     },
     {
       "id": "S3",
       "name": "The library and CLI tests, ~2-3h",
-      "status": "downhill",
-      "last_updated": "2026-12-19T17:15:00Z",
-      "note": "auto-build: phase 2 started"
+      "status": "done",
+      "last_updated": "2026-12-19T17:31:47Z",
+      "note": "auto-build: phase 3 landed 2a15d46"
     },
     {
       "id": "S4",
       "name": "Documents, capability and CHANGELOG, ~1.5-2h",
-      "status": "downhill",
-      "last_updated": "2026-12-19T17:23:47Z",
-      "note": "auto-build: phase 3 started"
+      "status": "done",
+      "last_updated": "2026-12-19T17:31:47Z",
+      "note": "auto-build: phase 3 landed 2a15d46"
     },
     {
       "id": "S5",
