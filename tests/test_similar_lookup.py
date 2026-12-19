@@ -315,6 +315,10 @@ class ListTest(_LookupCase):
         before, mtimes_before = snapshot(self.root), mtimes()
         with (
             mock.patch("wiki_studio.api.WikiLock", side_effect=AssertionError("similar must take no lock")),
+            # On the class too, so a lock taken through any other import of WikiLock also fails.
+            mock.patch(
+                "wiki_studio.wikilock.WikiLock.__enter__", side_effect=AssertionError("similar must take no lock")
+            ),
             mock.patch("wiki_studio.backends.resolve_backend", side_effect=failing),
             mock.patch("wiki_studio.api.resolve_backend", side_effect=failing),
             mock.patch("wiki_studio.api.prepare_backend", side_effect=failing),
