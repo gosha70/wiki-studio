@@ -384,8 +384,10 @@ It reads the page once for the query, `index.md` for the check above, and,
 through the ranking, `index.md`, the pages it links and the wiki's manifest
 (its `wiki_id` identifies the search cache).
 
-It writes only the search cache beside the wiki, through `search_index.py`
-and only when FTS5 is available, as `find` does with the `fts5` ranker.
+It writes only the search cache (beside the wiki by default, or where
+`--search-cache` or `WIKI_STUDIO_SEARCH_CACHE` puts it), through
+`search_index.py` and only when FTS5 is available, as `find` does with the
+`fts5` ranker.
 Nothing in the wiki directory changes, and no proposal, query log or ingest
 log is written. It takes no wiki lock, resolves no backend and calls no
 model.
