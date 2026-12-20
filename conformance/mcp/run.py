@@ -557,6 +557,7 @@ class VersionRun:
                     TOOL_REVIEW_STATE: {},
                     TOOL_SIMILAR: {"path": KNOWN_PAGE},
                 }
+                before = (snapshot(wiki), snapshot(root / PROPOSALS_REL))
                 for name, arguments in harmless.items():
                     call = await _call(session, name, {**arguments, UNKNOWN_ARGUMENT: 1})
                     message = (call.payload or {}).get("message")
@@ -566,6 +567,10 @@ class VersionRun:
                         and UNKNOWN_ARGUMENT in str(message),
                         f"{name} with an unknown argument gave {call.refusal}, expected an exit-4 error naming it",
                     )
+                check(
+                    (snapshot(wiki), snapshot(root / PROPOSALS_REL)) == before,
+                    "a call with an unknown argument changed the wiki or the proposals directory",
+                )
                 return "the nine tools, no forbidden argument, each refuses an unknown argument with exit 4"
 
             async def find() -> str:

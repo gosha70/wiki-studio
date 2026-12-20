@@ -123,7 +123,7 @@ class WikiServer(MCPServer[Any]):
                 check_arguments(name, arguments, allowed)
             except ContractViolationError as exc:
                 return tool_result(error_payload(exc), is_error=True)
-        return await super().call_tool(name, arguments, context)
+        return await super().call_tool(name, arguments, context=context)
 
 
 def build_server(tools: WikiTools) -> WikiServer:

@@ -189,9 +189,11 @@ result shapes above are defined here.
   `similar: unknown argument(s) k; similar takes path`. A forbidden name
   above is refused the same way. Before this change the SDK dropped an
   unknown argument and the call ran without it. A tool removed by
-  `--disable-tool` still gets the SDK's unknown-tool error. An argument of
-  the wrong type is still refused by the SDK itself, with its own
-  validation message rather than this shape.
+  `--disable-tool` still gets the SDK's unknown-tool error. The check runs
+  first, so a call with an unknown argument and a wrongly typed one gets
+  exit 4; a call whose only fault is an argument of the wrong type is
+  still refused by the SDK itself, with its own validation message rather
+  than this shape.
 - **`--disable-tool`** only removes tools. With **`--disable-tool
   promote`** the server runs in **propose-only mode**: the agent's proposals
   wait in the proposals directory for a person to `promote` and `approve`

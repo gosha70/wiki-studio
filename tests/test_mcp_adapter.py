@@ -966,7 +966,8 @@ class TestServerOverStdio(FixtureCase):
             "similar: unknown argument(s) k; similar takes path",
             "info: unknown argument(s) verbose; info takes no arguments",
         ]
-        for call, message in zip(calls, messages, strict=False):
+        self.assertEqual(len(calls), len(messages) + 1)
+        for call, message in zip(calls[: len(messages)], messages, strict=True):
             with self.subTest(message=message):
                 self.assertEqual(
                     self.payload(call), (True, {"error": "ContractViolationError", "exit_code": 4, "message": message})
@@ -1205,6 +1206,21 @@ class TestStrictServer(FixtureCase):
                 "exit_code": 4,
                 "message": f"{name}: unknown argument(s) {', '.join(unknown)}; {name} takes {takes}",
             },
+        )
+
+    def test_the_overrides_match_the_sdks_public_methods(self) -> None:
+        """An SDK release that changes ``call_tool`` or ``list_tools`` fails here by name, not at a host."""
+        from mcp.server import MCPServer
+
+        from wiki_studio.mcp_adapter.server import WikiServer
+
+        for method in ("call_tool", "list_tools"):
+            with self.subTest(method=method):
+                base = inspect.signature(getattr(MCPServer, method))
+                ours = inspect.signature(getattr(WikiServer, method))
+                self.assertEqual(list(ours.parameters), list(base.parameters))
+        self.assertEqual(
+            list(inspect.signature(MCPServer.call_tool).parameters), ["self", "name", "arguments", "context"]
         )
 
     def test_every_listed_schema_closes_the_tools_own_arguments(self) -> None:
