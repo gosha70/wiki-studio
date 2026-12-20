@@ -902,6 +902,74 @@ class McpSimilarPagesTest(_WikiCase):
         self.assertEqual(tools_module._similar_pages(self.paths.proposals_dir / "mcp-corrupt"), [])
 
 
+TTL = "decisions/cache-ttl.md"
+TTL_PAGE = decision(TTL, "Cache ttl", "Cache entries expire after a fixed time to live.")
+THREE_CREATES = {JITTER: JITTER_PAGE, WARMUP: WARMUP_PAGE, TTL: TTL_PAGE}
+THREE_LINKS = [index_line(JITTER, "Retry backoff jitter"), index_line(WARMUP, "Cache warmup"), index_line(TTL, "Ttl")]
+
+
+@unittest.skipUnless(FTS5.available, NO_FTS5)
+class CacheWarningOncePerRunTest(_WikiCase):
+    """Three creates and an unusable search cache: its warning is reported once per run on every surface."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.cache = self.root / "no-such-directory" / "search.sqlite"
+        self.unusable = WikiPaths.for_root(self.root, search_cache=self.cache)
+
+    def three_edits(self) -> list[PageEdit]:
+        edits = [PageEdit(path, CREATE, text, "new") for path, text in THREE_CREATES.items()]
+        return [*edits, PageEdit(INDEX_MD, APPEND_INDEX, "\n".join(THREE_LINKS), "links")]
+
+    def test_the_library_warns_once_and_lists_every_create(self) -> None:
+        usable = self.propose(self.three_edits(), "usable")
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            written = api.propose(self.three_edits(), self.unusable, name="unusable")
+        messages = [str(w.message) for w in caught if issubclass(w.category, DiscoveryWarning)]
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn(str(self.cache), messages[0])
+        entries = load_json(written / PLAN_JSON)["edits"]
+        for path in THREE_CREATES:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.entry(entries, path)[SIMILAR_PAGES_KEY], self.entry(usable, path)[SIMILAR_PAGES_KEY]
+                )
+
+    def test_the_cli_prints_one_warning_line(self) -> None:
+        draft = self.root / "drafts" / "three"
+        for path, text in THREE_CREATES.items():
+            (draft / path).parent.mkdir(parents=True, exist_ok=True)
+            (draft / path).write_text(text, encoding="utf-8")
+        (draft / INDEX_MD).write_text("\n".join(THREE_LINKS) + "\n", encoding="utf-8")
+        result = run_cli(
+            "propose", "--from", str(draft), "--name", "three", "--search-cache", str(self.cache), cwd=self.root
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        warned = [line for line in result.stderr.splitlines() if line.startswith("warning: ")]
+        self.assertEqual(len(warned), 1, result.stderr)
+        self.assertIn(str(self.cache), warned[0])
+        entries = load_json(self.paths.proposals_dir / "three" / PLAN_JSON)["edits"]
+        self.assertEqual(similar_lines(result.stderr), expected_lines(entries))
+        self.assertEqual({line.split(": ")[1] for line in similar_lines(result.stderr)}, set(THREE_CREATES))
+
+    @unittest.skipUnless(HAS_MCP, NO_MCP)
+    def test_the_mcp_tool_shows_one_warning(self) -> None:
+        config = parse_launch(
+            ["--root", str(self.root)], env={"WIKI_STUDIO_SEARCH_CACHE": str(self.cache)}, cwd=self.root
+        )
+        edits = [{"path": path, "action": CREATE, "content": text} for path, text in THREE_CREATES.items()]
+        edits.append({"path": INDEX_MD, "action": APPEND_INDEX, "content": "\n".join(THREE_LINKS)})
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            result = WikiTools(config).propose(edits, name="mcp-three")
+        messages = [str(w.message) for w in caught if issubclass(w.category, DiscoveryWarning)]
+        self.assertEqual(len(messages), 1, messages)
+        self.assertIn(str(self.cache), messages[0])
+        self.assertEqual(result["warnings"], [])
+        self.assertEqual([entry["path"] for entry in result["similar_pages"]], list(THREE_CREATES))
+
+
 class TraceKnownKeyTest(unittest.TestCase):
     """The trace records ``similar_pages`` as a known key of a ``propose`` result (FR-024)."""
 

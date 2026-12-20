@@ -82,6 +82,13 @@ uses [Semantic Versioning](https://semver.org/).
   skipped on 0.6.0. The composition quickstart stays on 0.6.0 until 0.11.0
   is on PyPI, because its install line pins wiki-studio 0.11.0 (issue 150).
 
+### Fixed
+
+- Similar pages at propose: a search cache that cannot be used is reported
+  once per `propose` run, not once per new page: one `warning:` line on the
+  CLI, and one `DiscoveryWarning` from `api.propose` and the MCP `propose`
+  tool. The lists, `plan.json` and the exit codes are unchanged.
+
 ### Upgrade notes
 
 - **Library callers of `WikiPaths.for_root`, memkernel included:**
