@@ -1219,9 +1219,24 @@ class TestStrictServer(FixtureCase):
                 base = inspect.signature(getattr(MCPServer, method))
                 ours = inspect.signature(getattr(WikiServer, method))
                 self.assertEqual(list(ours.parameters), list(base.parameters))
+                self.assertTrue(inspect.iscoroutinefunction(getattr(MCPServer, method)))
+                self.assertTrue(inspect.iscoroutinefunction(getattr(WikiServer, method)))
         self.assertEqual(
             list(inspect.signature(MCPServer.call_tool).parameters), ["self", "name", "arguments", "context"]
         )
+
+    def test_the_refusal_is_the_result_a_tool_raising_the_same_error_gives(self) -> None:
+        """The refusal and a tool's own ContractViolationError reach the client as the same result."""
+        from wiki_studio.mcp_adapter.server import as_tool
+
+        refused = asyncio.run(self.serve().call_tool("read_page", {"path": RETRY_PAGE, "bogus": 1}))
+        message = "read_page: unknown argument(s) bogus; read_page takes path"
+
+        def raising(path: str) -> dict[str, Any]:
+            raise errors.ContractViolationError(message)
+
+        raised = as_tool("read_page", raising)(path=RETRY_PAGE)
+        self.assertEqual(refused.model_dump(by_alias=True), raised.model_dump(by_alias=True))
 
     def test_every_listed_schema_closes_the_tools_own_arguments(self) -> None:
         listed = asyncio.run(self.serve().list_tools())
