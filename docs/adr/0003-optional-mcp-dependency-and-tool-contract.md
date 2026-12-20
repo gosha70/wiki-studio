@@ -5,6 +5,8 @@
 - Issue: [#38](https://github.com/gosha70/wiki-studio/issues/38) (Release C)
 - Feature: `specs/wiki-studio-0-8-0/` (FR-031..FR-042)
 - Amended: 2026-12-19, [#121](https://github.com/gosha70/wiki-studio/issues/121): a ninth tool, `similar`
+- Amended: 2026-12-19, the cooldown-after-16 follow-up (`specs/retros/cooldown-after-16.md`): every tool
+  refuses an unknown argument (exit 4)
 
 ## Context
 
@@ -67,7 +69,7 @@ exits 2. The core never imports `mcp_adapter`. This is proved twice:
 | Direct requirements | `anyio`, `httpx2`, `jsonschema`, `mcp-types`, `opentelemetry-api`, `pydantic`, `pyjwt[crypto]` (pulls `cryptography`), `python-multipart`, `sse-starlette`, `starlette`, `typing-extensions`, `typing-inspection`, `uvicorn`, `pywin32` on Windows |
 | Pin | `>=2.3,<3`. 2.3 is the floor because it is the first release with the server API and protocol versions this adapter uses (`mcp.server.MCPServer`, `add_tool`, sync tools on a worker thread, `CallToolResult` passed through). `<3` because a major version may break the API. |
 | Risk | Churn within 2.x: the API was renamed from 1.x (FastMCP to `MCPServer`) and is still moving. The transitive tree is large for a stdio server: HTTP, SSE, auth and telemetry packages come in although the adapter uses none of them. |
-| Controls | The extra is opt-in, so the base install is unaffected. Only `server.py` imports the SDK, and only these names: `MCPServer`, `add_tool`, `run("stdio")`, `CallToolResult`. The trace observes the JSON-RPC wire, not SDK internals. `pip-audit` covers the dev group, which includes `mcp`. The `mcp-min` (`mcp==2.3.0`) and `mcp-latest` (newest `<3`) CI jobs are blocking; each runs the adapter tests and the conformance suite (`conformance/mcp/`, outside the package). The suite uses the SDK's client (`ClientSession`, `StdioServerParameters`, `stdio_client`) and, to propose one tested protocol version per run, replaces the client module's `LATEST_HANDSHAKE_VERSION` or `LATEST_MODERN_VERSION` for the handshake; a release that renames those fails case 1 by name rather than silently testing another version. When `mcp-latest` breaks, the ceiling is lowered to the last known-good minor and an issue is opened; the pin is never widened and the job never gets `continue-on-error`. |
+| Controls | The extra is opt-in, so the base install is unaffected. Only `server.py` imports the SDK, and only these names: `MCPServer` (subclassed, overriding its public `list_tools` and `call_tool`; `list_tools` copies each listed tool with `model_copy`, closing its `input_schema`, and `tests/test_mcp_adapter.py` fails by name if that field or the `call_tool` signature changes), `add_tool`, `run("stdio")`, `CallToolResult`. The trace observes the JSON-RPC wire, not SDK internals. `pip-audit` covers the dev group, which includes `mcp`. The `mcp-min` (`mcp==2.3.0`) and `mcp-latest` (newest `<3`) CI jobs are blocking; each runs the adapter tests and the conformance suite (`conformance/mcp/`, outside the package). The suite uses the SDK's client (`ClientSession`, `StdioServerParameters`, `stdio_client`) and, to propose one tested protocol version per run, replaces the client module's `LATEST_HANDSHAKE_VERSION` or `LATEST_MODERN_VERSION` for the handshake; a release that renames those fails case 1 by name rather than silently testing another version. When `mcp-latest` breaks, the ceiling is lowered to the last known-good minor and an issue is opened; the pin is never widened and the job never gets `continue-on-error`. |
 
 ### Transitive licences
 
@@ -130,6 +132,24 @@ named `root`, `wiki_dir`, `proposals_dir`, `backend`, `by`, `actor`,
 `allow_out_of_repo`, `allow_unguarded_updates`, `entry_point`,
 `lock_timeout` or `ranker_config`.
 
+**Unknown arguments** (amended 2026-12-19). Every tool's listed input
+schema sets `additionalProperties: false`. A call that names an argument
+the tool does not take is refused before the tool runs, with the error
+result `{error: "ContractViolationError", exit_code: 4, message}`; the
+message names each unknown argument and the arguments the tool takes. A
+forbidden name from the list above is refused the same way, not ignored.
+The SDK builds each tool's arguments into a model that drops an unknown
+key, so the adapter applies the rule itself: `server.py` subclasses
+`MCPServer` and overrides its public `list_tools` (the schema) and
+`call_tool` (the refusal). The check runs before the SDK's own type
+validation, so a call with an unknown argument and a wrongly typed one gets
+exit 4. A tool removed by `--disable-tool` still gets the SDK's
+unknown-tool error. Exit 4 is the code wiki-studio gives an input
+that breaks a published contract (a patch-set's shape, a manifest's keys).
+An unknown key inside one `propose` edit stays a `ValueError` (exit 1), as
+before. Until this amendment an unknown argument was dropped and the call
+ran; a host that sends one now gets the error.
+
 The launch flags fix the layout, the actor and the default ranker once:
 `--root`, `--wiki-dir`, `--proposals-dir`, `--source-root`,
 `--lock-timeout`, `--search-cache`, `--ranker`, `--by`, `--disable-tool` and
@@ -159,7 +179,9 @@ and `receipt_version` stays 1.
 
 **Errors.** An `IngestError` subclass or a `ValueError` raised by a tool
 becomes an error result `{error, exit_code, message}`, using `errors.py`'s
-class-to-code table (`ValueError` is 1). Anything else becomes
+class-to-code table (`ValueError` is 1). An unknown argument is a
+`ContractViolationError` (exit 4) before the tool runs (Unknown
+arguments, above). Anything else becomes
 `InternalError`, exit code 1, with the class name as its only message.
 stdout carries protocol frames only; logs and warnings go to stderr.
 

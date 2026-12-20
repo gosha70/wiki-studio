@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime
 import importlib.metadata
+import inspect
 import json
 import secrets
 import threading
@@ -22,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 from .. import __version__, api
 from ..contract import POLICY_AUTO_APPROVE_ON_PROMOTE
 from ..discovery import DEFAULT_MAX_CONTEXT_BYTES, MIN_FIND_PAGES, RANKER_SOURCE_FLAG, resolve_ranker
-from ..errors import DriftWarning, IngestError
+from ..errors import ContractViolationError, DriftWarning, IngestError
 from ..ingestor_multi import SIMILAR_PAGES_ERROR_KEY, SIMILAR_PAGES_KEY
 from ..promoter import PROMOTE_ENTRY_POINT_MCP
 from ..querier import DEFAULT_MAX_QUERY_PAGES
@@ -39,7 +40,7 @@ from .config import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from pathlib import Path
 
     from .config import LaunchConfig
@@ -77,6 +78,27 @@ def error_payload(exc: BaseException) -> dict[str, Any]:
     if isinstance(exc, ValueError):
         return {"error": type(exc).__name__, "exit_code": VALUE_ERROR_EXIT_CODE, "message": str(exc)}
     return {"error": INTERNAL_ERROR, "exit_code": VALUE_ERROR_EXIT_CODE, "message": type(exc).__name__}
+
+
+def argument_names(method: Callable[..., Any]) -> frozenset[str]:
+    """The arguments a tool takes: its bound method's parameters, from which the SDK builds the listed input schema.
+
+    ``method`` is a bound method, as :meth:`WikiTools.registry` gives it, so
+    ``self`` is not among the parameters.
+    """
+    return frozenset(inspect.signature(method).parameters)
+
+
+def check_arguments(name: str, arguments: Mapping[str, Any], allowed: frozenset[str]) -> None:
+    """Refuse a call that names an argument the tool does not take: exit 4, naming each unknown argument.
+
+    The tool's listed input schema sets ``additionalProperties: false``; this
+    is the same rule, applied before the tool runs.
+    """
+    unknown = sorted(set(arguments) - allowed)
+    if unknown:
+        takes = ", ".join(sorted(allowed)) if allowed else "no arguments"
+        raise ContractViolationError(f"{name}: unknown argument(s) {', '.join(unknown)}; {name} takes {takes}")
 
 
 def default_proposal_name() -> str:

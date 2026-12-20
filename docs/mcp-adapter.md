@@ -180,6 +180,20 @@ result shapes above are defined here.
   `lock_timeout` or `ranker_config`. An agent may choose the ranker per
   call, but never its weights or tokenizer. MCP roots advertised by the
   client are not read and never widen the configured layout.
+- **No unknown argument.** Every tool's input schema sets
+  `additionalProperties: false`, and a call naming an argument the tool
+  does not take is refused before the tool runs: an error result
+  `{"error": "ContractViolationError", "exit_code": 4, "message": ...}`
+  whose message names each unknown argument and the arguments the tool
+  takes, for example
+  `similar: unknown argument(s) k; similar takes path`. A forbidden name
+  above is refused the same way. Before this change the SDK dropped an
+  unknown argument and the call ran without it. A tool removed by
+  `--disable-tool` still gets the SDK's unknown-tool error. The check runs
+  first, so a call with an unknown argument and a wrongly typed one gets
+  exit 4; a call whose only fault is an argument of the wrong type is
+  still refused by the SDK itself, with its own validation message rather
+  than this shape.
 - **`--disable-tool`** only removes tools. With **`--disable-tool
   promote`** the server runs in **propose-only mode**: the agent's proposals
   wait in the proposals directory for a person to `promote` and `approve`
@@ -209,7 +223,8 @@ result shapes above are defined here.
 - **Errors.** Every wiki-studio error and every `ValueError` raised by a
   tool becomes an error result (`isError: true`) whose text is
   `{error, exit_code, message}`, with the exit codes of the CLI table
-  (`README.md`, Exit codes; `ValueError` is 1). Any other exception becomes
+  (`README.md`, Exit codes; `ValueError` is 1). An unknown argument is
+  exit 4, as above. Any other exception becomes
   `{error: "InternalError", exit_code: 1, message: <class name>}`, with no
   traceback or path. The traceback goes to stderr.
 
@@ -301,7 +316,9 @@ client over stdio. It runs once per tested protocol version:
 
 1. The server negotiates the version, or refuses it cleanly.
 2. `tools/list` is exactly the nine tools, with none of the forbidden
-   arguments. Started with `--disable-tool promote`, the list lacks
+   arguments and every input schema setting `additionalProperties: false`.
+   A call to each tool with an unknown argument is an exit-4 error result
+   naming it. Started with `--disable-tool promote`, the list lacks
    `promote`, a `promote` call is an error, and the other eight work.
 3. `find` returns at most five index-linked pages within the budget and
    names its ranker.

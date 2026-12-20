@@ -100,7 +100,9 @@ advisory unless you ask otherwise.
   ranker are fixed when the host launches the server, the proposals
   directory must lie inside the root (a launch error otherwise, so `promote`
   never needs `allow_out_of_repo`), and client-advertised MCP roots are
-  ignored.
+  ignored. Each tool's input schema sets `additionalProperties: false`, and
+  a call naming any other argument, a forbidden one included, is refused
+  with exit 4 before the tool runs.
   `--disable-tool` only removes tools (`--disable-tool promote`
   is propose-only mode). The actor is the launch `--by` or
   `WIKI_STUDIO_ACTOR`, so an agent cannot record a person's name as proposer

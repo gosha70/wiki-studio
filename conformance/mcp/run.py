@@ -107,6 +107,13 @@ FORBIDDEN_PROPERTIES = frozenset(
     }
 )
 MAX_FIND_PAGES = 5
+# FR-036 as amended (ADR-0003, 2026-12-19): every input schema closes its arguments, and a call naming any other
+# argument is an exit-4 error result whose message names it. Each probe call in case 2 is harmless if a server runs it
+# anyway: the read-only tools, `propose` with no edits (refused by set-level validation before anything is written)
+# and `promote` of a proposal that does not exist; the later cases, case 5 first, would show a write.
+ADDITIONAL_PROPERTIES = "additionalProperties"
+UNKNOWN_ARGUMENT = "conformance_unknown_argument"
+EXIT_CONTRACT_VIOLATION = 4
 
 # The fixture's layout and the facts the cases check against.
 WIKI_REL = "knowledge/wiki"
@@ -531,10 +538,40 @@ class VersionRun:
                 names = sorted(tool["name"] for tool in tools)
                 check(names == sorted(TOOL_NAMES), f"tools/list is {names}, expected the nine")
                 for tool in tools:
-                    properties = set((tool.get("inputSchema") or {}).get("properties") or {})
+                    schema = tool.get("inputSchema") or {}
+                    properties = set(schema.get("properties") or {})
                     bad = sorted(properties & FORBIDDEN_PROPERTIES)
                     check(not bad, f"{tool['name']} takes forbidden arguments {bad}")
-                return "the nine tools, no forbidden argument"
+                    check(
+                        schema.get(ADDITIONAL_PROPERTIES) is False,
+                        f"{tool['name']}'s input schema does not set {ADDITIONAL_PROPERTIES}: false",
+                    )
+                harmless: dict[str, dict[str, Any]] = {
+                    TOOL_FIND: {"question": FIND_QUESTION},
+                    TOOL_READ_PAGE: {"path": KNOWN_PAGE},
+                    TOOL_PROPOSE: {"edits": []},
+                    TOOL_PROMOTE: {"name": "conf-no-such-proposal"},
+                    TOOL_LINT: {},
+                    TOOL_INFO: {},
+                    TOOL_FINDINGS: {},
+                    TOOL_REVIEW_STATE: {},
+                    TOOL_SIMILAR: {"path": KNOWN_PAGE},
+                }
+                before = (snapshot(wiki), snapshot(root / PROPOSALS_REL))
+                for name, arguments in harmless.items():
+                    call = await _call(session, name, {**arguments, UNKNOWN_ARGUMENT: 1})
+                    message = (call.payload or {}).get("message")
+                    check(
+                        call.is_error
+                        and call.exit_code == EXIT_CONTRACT_VIOLATION
+                        and UNKNOWN_ARGUMENT in str(message),
+                        f"{name} with an unknown argument gave {call.refusal}, expected an exit-4 error naming it",
+                    )
+                check(
+                    (snapshot(wiki), snapshot(root / PROPOSALS_REL)) == before,
+                    "a call with an unknown argument changed the wiki or the proposals directory",
+                )
+                return "the nine tools, no forbidden argument, each refuses an unknown argument with exit 4"
 
             async def find() -> str:
                 linked = index_links(wiki / "index.md")

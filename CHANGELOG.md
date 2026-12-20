@@ -81,6 +81,19 @@ uses [Semantic Versioning](https://semver.org/).
   record stays readable. The case needs memkernel 0.7.0 or newer and is
   skipped on 0.6.0. The composition quickstart stays on 0.6.0 until 0.11.0
   is on PyPI, because its install line pins wiki-studio 0.11.0 (issue 150).
+- The MCP adapter refuses unknown arguments (ADR-0003 amended). Every
+  tool's input schema now sets `additionalProperties: false`, and a call
+  that names an argument the tool does not take, such as `k` on `similar`,
+  is refused before the tool runs with the error result
+  `{"error": "ContractViolationError", "exit_code": 4, "message": ...}`; the
+  message names each unknown argument and the arguments the tool takes.
+  Until now the SDK dropped such an argument and the call ran without it.
+  A tool removed by `--disable-tool` still gets the SDK's unknown-tool
+  error. Case 2 of the conformance suite now checks the closed schemas and
+  the refusal for each tool, so a server that accepts unknown arguments
+  fails it; the two recorded host runs are unaffected, since
+  `check-host-run` leaves the argument schemas to the protocol suite and
+  their traces show no unknown argument.
 
 ### Fixed
 
@@ -90,6 +103,13 @@ uses [Semantic Versioning](https://semver.org/).
   tool. The lists, `plan.json` and the exit codes are unchanged.
 
 ### Upgrade notes
+
+- **MCP hosts that send extra arguments:** a `tools/call` with an argument
+  the tool does not take used to succeed, the argument ignored; it is now
+  an exit-4 error result and the tool does not run. Remedy: send only the
+  arguments in each tool's listed input schema (`docs/mcp-adapter.md`,
+  Tools). The trace's `unknown_arg_keys` counts such arguments, so a
+  `--trace` from an earlier build shows whether a host sent any.
 
 - **Library callers of `WikiPaths.for_root`, memkernel included:**
   `for_root` read no environment variable in any release so far. It now
