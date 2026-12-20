@@ -36,7 +36,7 @@ from wiki_studio import api, discovery, errors
 from wiki_studio.discovery import Fts5Probe
 from wiki_studio.mcp_adapter import EXIT_LAUNCH_ERROR, INSTALL_INSTRUCTION, main
 from wiki_studio.mcp_adapter.config import TOOL_NAMES, LaunchError, describe_launch, parse_launch
-from wiki_studio.mcp_adapter.tools import INTERNAL_ERROR, WikiTools, error_payload
+from wiki_studio.mcp_adapter.tools import INTERNAL_ERROR, WikiTools, argument_names, check_arguments, error_payload
 from wiki_studio.mcp_adapter.trace import (
     ERROR_RESULT_KEYS,
     KNOWN_ERRORS,
@@ -745,6 +745,48 @@ class TestSimilarTool(FixtureCase):
         self.assertIsNone(record["summary"])
 
 
+# ── Unknown arguments (ADR-0003 amended 2026-12-19) ──────────
+
+
+class TestUnknownArguments(FixtureCase):
+    """The argument rule without the SDK: each unknown argument named, exit 4, and only key names in the trace."""
+
+    def test_check_arguments_names_each_unknown_argument_with_exit_4(self) -> None:
+        check_arguments("read_page", {"path": RETRY_PAGE}, frozenset({"path"}))
+        check_arguments("info", {}, frozenset())
+        with self.assertRaises(errors.ContractViolationError) as caught:
+            check_arguments("read_page", {"path": RETRY_PAGE, "zeta": 1, "alpha": 2}, frozenset({"path"}))
+        self.assertEqual(str(caught.exception), "read_page: unknown argument(s) alpha, zeta; read_page takes path")
+        self.assertEqual(
+            error_payload(caught.exception),
+            {"error": "ContractViolationError", "exit_code": 4, "message": str(caught.exception)},
+        )
+        with self.assertRaisesRegex(errors.ContractViolationError, r"^info: unknown argument\(s\) x; info takes no"):
+            check_arguments("info", {"x": 1}, frozenset())
+
+    def test_the_allowed_arguments_are_the_trace_keys_for_every_tool(self) -> None:
+        for name, method in self.launch().registry().items():
+            with self.subTest(tool=name):
+                self.assertEqual(argument_names(method), TOOL_ARG_KEYS[name])
+
+    def test_a_refused_call_is_traced_by_key_names_only(self) -> None:
+        path = self.base / "trace.jsonl"
+        observer = WireObserver(open_trace(path, self.paths))
+        params = {"name": "read_page", "arguments": {"path": "decisions/SECRET.md", "SECRET_KEY": "SECRET value"}}
+        payload = error_payload(errors.ContractViolationError("read_page: unknown argument(s) SECRET_KEY"))
+        result = {"content": [{"type": "text", "text": json.dumps(payload)}], "isError": True}
+        observer.inbound(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params}).encode())
+        observer.outbound(json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}).encode())
+        observer.close()
+        text = path.read_text(encoding="utf-8")
+        self.assertNotIn("SECRET", text)
+        (record,) = [json.loads(line) for line in text.splitlines()]
+        self.assertEqual((record["tool"], record["outcome"]), ("read_page", 4))
+        self.assertEqual((record["arg_keys"], record["unknown_arg_keys"]), (["path"], 1))
+        self.assertEqual((record["result_keys"], record["unknown_result_keys"]), (sorted(ERROR_RESULT_KEYS), 0))
+        self.assertEqual(record["summary"], {"exit_code": 4, "error": "ContractViolationError"})
+
+
 # ── Through the SDK's client over stdio ──────────────────────
 
 
@@ -902,6 +944,71 @@ class TestServerOverStdio(FixtureCase):
         self.assertIn(("tools/call", "find", 0), methods)
         self.assertIn(("tools/call", "find", 1), methods)
 
+    def test_unknown_arguments_are_exit_4_error_results_traced_by_key_names(self) -> None:
+        trace = self.base / "trace.jsonl"
+
+        async def body(session: Any) -> Any:
+            listed = (await session.list_tools()).tools
+            calls = [
+                await session.call_tool("read_page", {"path": RETRY_PAGE, "SECRET_KEY": "SECRET value"}),
+                await session.call_tool("similar", {"path": RETRY_PAGE, "k": 10}),
+                await session.call_tool("info", {"verbose": True}),
+                await session.call_tool("read_page", {"path": RETRY_PAGE}),
+            ]
+            return listed, calls
+
+        listed, calls = self.run_session(["--trace", str(trace)], body)
+        for tool in map(self.dump, listed):
+            with self.subTest(tool=tool["name"]):
+                self.assertIs(tool["inputSchema"]["additionalProperties"], False)
+        messages = [
+            "read_page: unknown argument(s) SECRET_KEY; read_page takes path",
+            "similar: unknown argument(s) k; similar takes path",
+            "info: unknown argument(s) verbose; info takes no arguments",
+        ]
+        for call, message in zip(calls, messages, strict=False):
+            with self.subTest(message=message):
+                self.assertEqual(
+                    self.payload(call), (True, {"error": "ContractViolationError", "exit_code": 4, "message": message})
+                )
+        self.assertFalse(self.payload(calls[3])[0])
+        text = trace.read_text(encoding="utf-8")
+        self.assertNotIn("SECRET", text)
+        records = [r for r in map(json.loads, text.splitlines()) if r["method"] == "tools/call"]
+        self.assertEqual(
+            [(r["tool"], r["outcome"], r["arg_keys"], r["unknown_arg_keys"]) for r in records],
+            [
+                ("read_page", 4, ["path"], 1),
+                ("similar", 4, ["path"], 1),
+                ("info", 4, [], 1),
+                ("read_page", 0, ["path"], 0),
+            ],
+        )
+        for record in records[:3]:
+            self.assertEqual(record["result_keys"], sorted(ERROR_RESULT_KEYS))
+            self.assertEqual(record["summary"], {"exit_code": 4, "error": "ContractViolationError"})
+
+    def test_propose_only_mode_refuses_unknown_arguments_and_leaves_promote_unknown(self) -> None:
+        async def body(session: Any) -> Any:
+            propose = await session.call_tool(
+                "propose", {"edits": create_edits("p-strict"), "name": "p2", "dry_run": 1}
+            )
+            try:
+                gone: Any = self.dump(await session.call_tool("promote", {"name": "x", "bogus": 1}))
+            except Exception as exc:  # the SDK may raise for an unknown tool instead of returning an error result
+                gone = {"isError": True, "raised": str(exc)}
+            return propose, gone
+
+        propose, gone = self.run_session(["--disable-tool", "promote"], body)
+        is_error, data = self.payload(propose)
+        self.assertTrue(is_error)
+        self.assertEqual((data["error"], data["exit_code"]), ("ContractViolationError", 4))
+        self.assertIn("unknown argument(s) dry_run", data["message"])
+        self.assertFalse((self.paths.proposals_dir / "p2").exists())
+        self.assertTrue(gone["isError"])
+        self.assertIn("Unknown tool: promote", json.dumps(gone))
+        self.assertNotIn("ContractViolationError", json.dumps(gone))
+
     def launch_raw(self, *flags: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-c", SERVER_BOOT, "--root", str(self.root), *flags],
@@ -1057,6 +1164,91 @@ class TestToolWrapper(FixtureCase):
         config = parse_launch(["--root", str(FIXTURE_ROOT)], env={})
         wrapped = as_tool("find", WikiTools(config).find)
         self.assertEqual(list(inspect.signature(wrapped).parameters), ["question", "max_pages", "max_bytes", "ranker"])
+
+
+@unittest.skipUnless(HAS_MCP, "the mcp extra is not installed")
+class TestStrictServer(FixtureCase):
+    """The server in process: closed input schemas, and an unknown argument refused before any tool runs."""
+
+    # One call per tool that runs cleanly in this order once the unknown arguments are gone.
+    VALID_ARGUMENTS: dict[str, dict[str, Any]] = {
+        "find": {"question": "retry"},
+        "read_page": {"path": RETRY_PAGE},
+        "propose": {"edits": create_edits("strict-arguments"), "name": "strict"},
+        "promote": {"name": "strict"},
+        "lint": {},
+        "info": {},
+        "findings": {},
+        "review_state": {},
+        "similar": {"path": RETRY_PAGE},
+    }
+
+    def serve(self, *flags: str) -> Any:
+        from wiki_studio.mcp_adapter.server import build_server
+
+        return build_server(self.launch(*flags))
+
+    @staticmethod
+    def call(server: Any, name: str, arguments: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+        result = asyncio.run(server.call_tool(name, arguments)).model_dump(by_alias=True)
+        return bool(result["isError"]), json.loads(result["content"][0]["text"])
+
+    def project(self) -> dict[str, bytes]:
+        return {p.relative_to(self.root).as_posix(): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+
+    def assert_refused(self, server: Any, name: str, arguments: dict[str, Any], unknown: list[str]) -> None:
+        is_error, payload = self.call(server, name, arguments)
+        self.assertTrue(is_error, payload)
+        takes = ", ".join(sorted(TOOL_ARG_KEYS[name])) or "no arguments"
+        self.assertEqual(
+            payload,
+            {
+                "error": "ContractViolationError",
+                "exit_code": 4,
+                "message": f"{name}: unknown argument(s) {', '.join(unknown)}; {name} takes {takes}",
+            },
+        )
+
+    def test_every_listed_schema_closes_the_tools_own_arguments(self) -> None:
+        listed = asyncio.run(self.serve().list_tools())
+        self.assertEqual([tool.name for tool in listed], list(TOOL_NAMES))
+        for tool in listed:
+            with self.subTest(tool=tool.name):
+                self.assertIs(tool.input_schema["additionalProperties"], False)
+                self.assertEqual(set(tool.input_schema.get("properties", {})), TOOL_ARG_KEYS[tool.name])
+
+    def test_each_tool_refuses_unknown_arguments_before_it_runs(self) -> None:
+        server = self.serve()
+        before = self.project()
+        for name, arguments in self.VALID_ARGUMENTS.items():
+            with self.subTest(tool=name):
+                self.assert_refused(server, name, {**arguments, "zeta": 1, "alpha": None}, ["alpha", "zeta"])
+        self.assertEqual(self.project(), before)
+        for name, arguments in self.VALID_ARGUMENTS.items():
+            with self.subTest(tool=name, arguments="valid"):
+                self.assertFalse(self.call(server, name, arguments)[0])
+
+    def test_a_forbidden_argument_is_refused_not_ignored(self) -> None:
+        server = self.serve()
+        self.assert_refused(server, "read_page", {"path": RETRY_PAGE, "root": "/"}, ["root"])
+        self.assert_refused(server, "promote", {"name": "x", "allow_out_of_repo": True}, ["allow_out_of_repo"])
+        self.assert_refused(server, "propose", {"edits": [], "by": "a person"}, ["by"])
+
+    def test_disable_tool_variants_refuse_on_every_live_tool(self) -> None:
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        for disabled in ("promote", "similar"):
+            server = self.serve("--disable-tool", disabled)
+            listed = asyncio.run(server.list_tools())
+            self.assertEqual([tool.name for tool in listed], [n for n in TOOL_NAMES if n != disabled])
+            self.assertTrue(all(tool.input_schema["additionalProperties"] is False for tool in listed))
+            for name, arguments in self.VALID_ARGUMENTS.items():
+                with self.subTest(disabled=disabled, tool=name):
+                    if name == disabled:
+                        with self.assertRaisesRegex(ToolError, f"Unknown tool: {name}"):
+                            asyncio.run(server.call_tool(name, {**arguments, "bogus": 1}))
+                    else:
+                        self.assert_refused(server, name, {**arguments, "bogus": 1}, ["bogus"])
 
 
 if __name__ == "__main__":
