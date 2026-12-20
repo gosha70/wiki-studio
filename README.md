@@ -739,7 +739,8 @@ example the line
 Under such instructions, on a wiki whose policy approves on promote, the
 persona stops after propose.
 
-Errors are `{error, exit_code, message}` with the exit codes above. Without
+Errors are `{error, exit_code, message}` with the exit codes above; a call
+with an argument the tool does not take is refused with exit 4. Without
 the extra, `wiki-studio-mcp` prints the install instruction and exits 2; the
 base install still imports nothing outside the standard library. Flags,
 results, host configuration and the trace file:
