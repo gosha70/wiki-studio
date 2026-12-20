@@ -108,7 +108,9 @@ FORBIDDEN_PROPERTIES = frozenset(
 )
 MAX_FIND_PAGES = 5
 # FR-036 as amended (ADR-0003, 2026-12-19): every input schema closes its arguments, and a call naming any other
-# argument is an exit-4 error result whose message names it. Each call below is harmless if a server runs it anyway.
+# argument is an exit-4 error result whose message names it. Each probe call in case 2 is harmless if a server runs it
+# anyway: the read-only tools, `propose` with no edits (refused by set-level validation before anything is written)
+# and `promote` of a proposal that does not exist; the later cases, case 5 first, would show a write.
 ADDITIONAL_PROPERTIES = "additionalProperties"
 UNKNOWN_ARGUMENT = "conformance_unknown_argument"
 EXIT_CONTRACT_VIOLATION = 4

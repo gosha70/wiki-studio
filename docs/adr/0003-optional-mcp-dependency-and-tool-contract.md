@@ -141,8 +141,10 @@ forbidden name from the list above is refused the same way, not ignored.
 The SDK builds each tool's arguments into a model that drops an unknown
 key, so the adapter applies the rule itself: `server.py` subclasses
 `MCPServer` and overrides its public `list_tools` (the schema) and
-`call_tool` (the refusal). A tool removed by `--disable-tool` still gets
-the SDK's unknown-tool error. Exit 4 is the code wiki-studio gives an input
+`call_tool` (the refusal). The check runs before the SDK's own type
+validation, so a call with an unknown argument and a wrongly typed one gets
+exit 4. A tool removed by `--disable-tool` still gets the SDK's
+unknown-tool error. Exit 4 is the code wiki-studio gives an input
 that breaks a published contract (a patch-set's shape, a manifest's keys).
 An unknown key inside one `propose` edit stays a `ValueError` (exit 1), as
 before. Until this amendment an unknown argument was dropped and the call
