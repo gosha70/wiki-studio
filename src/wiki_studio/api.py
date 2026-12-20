@@ -685,8 +685,9 @@ def propose(
     page of this proposal): its ``plan.json`` entry lists up to five pages of
     its page type, best first, as ``similar_pages``, or says why not as
     ``similar_pages_error``. A search cache that could not be used is emitted
-    as a :class:`~wiki_studio.discovery.DiscoveryWarning`. The hint is
-    advisory: it never blocks the proposal.
+    as a :class:`~wiki_studio.discovery.DiscoveryWarning`, once per call
+    however many creates there are. The hint is advisory: it never blocks the
+    proposal.
     """
     check_proposal_name(name)
     # The knowledge contract (FR-009, FR-011): refused on a newer or malformed
@@ -743,15 +744,21 @@ def propose(
 
 
 def _similar_for_creates(patch: WikiPatchSet, paths: WikiPaths) -> dict[int, SimilarList]:
-    """The similar pages of each ``create`` by its index in ``patch.edits``; emits the cache's warnings (FR-020)."""
+    """The similar pages of each ``create`` by its index in ``patch.edits``; emits the cache's warnings (FR-020).
+
+    Each distinct warning is emitted once per call, not once per ``create``.
+    """
     exclude = frozenset(posixpath.normpath(edit.path) for edit in patch.edits)
     similar: dict[int, SimilarList] = {}
+    emitted: set[str] = set()
     for index, edit in enumerate(patch.edits):
         if edit.action != "create":
             continue
         listed, notes = similar_pages(paths, edit.new_content, exclude=exclude)
         for message in notes:
-            _warn_advisory(message)
+            if message not in emitted:
+                emitted.add(message)
+                _warn_advisory(message)
         similar[index] = listed
     return similar
 

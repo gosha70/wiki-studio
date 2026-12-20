@@ -95,6 +95,13 @@ uses [Semantic Versioning](https://semver.org/).
   `check-host-run` leaves the argument schemas to the protocol suite and
   their traces show no unknown argument.
 
+### Fixed
+
+- Similar pages at propose: a search cache that cannot be used is reported
+  once per `propose` run, not once per new page: one `warning:` line on the
+  CLI, and one `DiscoveryWarning` from `api.propose` and the MCP `propose`
+  tool. The lists, `plan.json` and the exit codes are unchanged.
+
 ### Upgrade notes
 
 - **MCP hosts that send extra arguments:** a `tools/call` with an argument
