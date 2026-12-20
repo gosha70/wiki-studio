@@ -993,10 +993,7 @@ class TestServerOverStdio(FixtureCase):
             propose = await session.call_tool(
                 "propose", {"edits": create_edits("p-strict"), "name": "p2", "dry_run": 1}
             )
-            try:
-                gone: Any = self.dump(await session.call_tool("promote", {"name": "x", "bogus": 1}))
-            except Exception as exc:  # the SDK may raise for an unknown tool instead of returning an error result
-                gone = {"isError": True, "raised": str(exc)}
+            gone = await session.call_tool("promote", {"name": "x", "bogus": 1})
             return propose, gone
 
         propose, gone = self.run_session(["--disable-tool", "promote"], body)
@@ -1005,9 +1002,10 @@ class TestServerOverStdio(FixtureCase):
         self.assertEqual((data["error"], data["exit_code"]), ("ContractViolationError", 4))
         self.assertIn("unknown argument(s) dry_run", data["message"])
         self.assertFalse((self.paths.proposals_dir / "p2").exists())
-        self.assertTrue(gone["isError"])
-        self.assertIn("Unknown tool: promote", json.dumps(gone))
-        self.assertNotIn("ContractViolationError", json.dumps(gone))
+        # The SDK's own unknown-tool error result: plain text, not the adapter's JSON object.
+        gone_data = self.dump(gone)
+        self.assertTrue(gone_data["isError"])
+        self.assertEqual([block["text"] for block in gone_data["content"]], ["Unknown tool: promote"])
 
     def launch_raw(self, *flags: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

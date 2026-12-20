@@ -81,7 +81,11 @@ def error_payload(exc: BaseException) -> dict[str, Any]:
 
 
 def argument_names(method: Callable[..., Any]) -> frozenset[str]:
-    """The arguments a tool takes: its method's parameters, from which the SDK builds the listed input schema."""
+    """The arguments a tool takes: its bound method's parameters, from which the SDK builds the listed input schema.
+
+    ``method`` is a bound method, as :meth:`WikiTools.registry` gives it, so
+    ``self`` is not among the parameters.
+    """
     return frozenset(inspect.signature(method).parameters)
 
 
