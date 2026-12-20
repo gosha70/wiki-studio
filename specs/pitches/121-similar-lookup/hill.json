@@ -1,43 +1,49 @@
 {
   "pitch_id": "121-similar-lookup",
   "cycle": "16",
-  "updated_at": "2026-12-18T13:33:42Z",
+  "updated_at": "2026-12-19T17:47:05Z",
   "scopes": [
     {
       "id": "S1",
       "name": "`api.similar`, ~1-1.5h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "done",
+      "last_updated": "2026-12-19T17:23:45Z",
+      "note": "auto-build: phase 2 landed 2309c60"
     },
     {
       "id": "S2",
       "name": "The `similar` verb, ~1-1.5h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "done",
+      "last_updated": "2026-12-19T17:31:47Z",
+      "note": "auto-build: phase 3 landed 2a15d46"
     },
     {
       "id": "S3",
       "name": "The library and CLI tests, ~2-3h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "done",
+      "last_updated": "2026-12-19T17:31:47Z",
+      "note": "auto-build: phase 3 landed 2a15d46"
     },
     {
       "id": "S4",
       "name": "Documents, capability and CHANGELOG, ~1.5-2h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "done",
+      "last_updated": "2026-12-19T17:31:47Z",
+      "note": "auto-build: phase 3 landed 2a15d46"
     },
     {
       "id": "S5",
       "name": "Issue 121's final-comment draft, ~0.5h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "done",
+      "last_updated": "2026-12-19T17:47:05Z",
+      "note": "auto-build: phase 5 landed 4bee1a8"
     },
     {
       "id": "S6",
       "name": "The MCP tool `similar`, ADR-0003 and the suite, ~3.5-4h",
-      "status": "uphill",
-      "last_updated": "2026-12-18T13:33:42Z"
+      "status": "done",
+      "last_updated": "2026-12-19T17:40:46Z",
+      "note": "auto-build: phase 4 landed 6bf73d9"
     }
   ]
 }
