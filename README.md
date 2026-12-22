@@ -407,6 +407,21 @@ Invalid pages exit 4 with every problem listed and nothing written. An
 `update` prints the fact warnings described under `ingest` after the
 patch-set is written and before the optional `--promote` step.
 
+Each `create` also lists up to 5 existing pages of its page type that are
+most like it, ranked by the `fts5` ranker `find` uses with the new page's
+title and body as the query, so you can read them and decide whether the new
+page repeats one. They are recorded as `edits[].similar_pages` in
+`plan.json` and printed to stderr after the fact warnings as
+`similar: <path>: <listed path>  <title>` (or
+`similar: <path>: not computed (<reason>)`). It is a hint, not a check: it
+never blocks, never changes an exit code, and lists unrelated pages beside
+any real match on every create. A ruling that only moves where something lives
+shares few words with the page it replaces and is likely missed. It was
+measured on development data, not a held-out set: the partner page was in
+the top 5 in 11 of 13 tries and in 1 of the 3 tries where the new page
+supersedes an old one (`eval/similar/report.md`).
+`WIKI_STUDIO_SIMILAR_PAGES=off` turns it off.
+
 An `update` carries the base revision recorded in `<dir>/.base.json`, a
 JSON object mapping each replaced wiki path to the `sha256` that
 `wiki-studio read <path> --json` printed for the page the draft was made
@@ -465,6 +480,54 @@ page is loaded and a warning goes to stderr.
 the wiki from a shell with no model backend; `docs/agent-arm/` holds a ready
 arm for memkernel's lifecycle suite built on them (issue #10).
 
+### `wiki-studio similar <page>`
+
+Lists up to 5 pages most like one page already in the wiki, best first. The
+list is ranked as `propose`'s `similar:` hint is: the `fts5` ranker, the
+page's title and body as the query, and only index-linked, non-superseded
+pages of the page's own page type. The page itself is left out.
+
+```bash
+wiki-studio similar decisions/retry-backoff.md
+wiki-studio similar decisions/retry-backoff.md --json
+```
+
+It is a hint on request, not a check or an alert. Nothing is flagged or
+counted, and unrelated pages are listed beside any real match. A ruling that
+only moves where something lives shares few words with the page it replaces
+and is likely missed.
+
+Nothing new was measured for the lookup. The figures are the hint's, on
+development data with no held-out set: the partner page was in the top 5 in
+11 of 13 tries, and in 1 of the 3 tries where the new page supersedes an old
+one ([report](eval/similar/report.md)). One thing differs from what was
+measured. The hint ranked a page that was not yet in the wiki, while a
+looked-up page is indexed, so its own words count in the ranker's word
+statistics. The effect of that has not been measured.
+
+Give the path as `index.md` links it (as `read` and the hint's lines print
+it). On a case-insensitive file system another letter case reads the same
+file but does not equal the page's index link, so the page can list itself
+first.
+
+The text form prints one `<rank>. <path>  <title>` line per page, or one line
+saying that no page matched. `--json` prints one object: `path`, `page_type`,
+`pages` (`path`, `title`), `error`, `warnings`. When the list cannot be
+computed (this Python's SQLite has no FTS5, for example), stderr gets
+`similar: <path>: not computed (<reason>)`, the text form prints nothing on
+stdout, and the exit code is still 0.
+
+It reads the wiki, calls no model and writes only the search cache, as `find`
+does. `WIKI_STUDIO_SIMILAR_PAGES=off` does not apply.
+
+| Exit code | When |
+|---|---|
+| 0 | listed, nothing matched, or not computed |
+| 1 | a mistyped `WIKI_STUDIO_SIMILAR_PAGES` |
+| 4 | the page is not valid UTF-8 |
+| 5 | no such page, or no usable `index.md` |
+| 7 | the path is absolute, leaves the wiki or passes through a symlink |
+
 ## Exit codes
 
 | Code | Meaning |
@@ -515,6 +578,7 @@ redacted fingerprint of it unless `--debug-unsafe-output` is given.
 | `WIKI_STUDIO_SOURCE_ROOTS` | `os.pathsep`-separated directories outside the root that local links in pages may reference (see Layout); each is also a repository `findings` searches for cited commits (`docs/knowledge-contract.md`, Findings) |
 | `WIKI_STUDIO_RANKER` | the ranker `find` and `query` use when `--ranker` is not given: `fts5` or `index-first` (default `fts5`) |
 | `WIKI_STUDIO_SEARCH_CACHE` | where the `fts5` ranker keeps its search cache when `--search-cache` is not given (default beside the lock file; never inside the wiki; see Layout) |
+| `WIKI_STUDIO_SIMILAR_PAGES` | `on` (default when unset or empty; a value of only spaces is not empty and is refused) or `off`, in any case: whether `propose` lists similar pages for each `create` (see `propose --from`); read by both `WikiPaths.resolve` and `WikiPaths.for_root` when no value is passed; any other value exits 1 on the CLI and raises `ValueError` in library calls; an explicit `similar` lookup ignores it |
 | `WIKI_STUDIO_ACTOR` | who proposes or promotes when `--by` is not given, recorded with source `env` (attribution, not authentication) |
 | `WIKI_STUDIO_BACKEND` | default backend name |
 | `WIKI_STUDIO_ENABLE_PI` | `1` adds `pi` to the auto-detect order |
@@ -536,7 +600,8 @@ owns curation (page types, citations, the propose, promote, lint and
 approve loop) and
 [memkernel's agent template](https://github.com/gosha70/memkernel/blob/v0.8.0/templates/claude-memory-instructions.md)
 owns memory; the template link points to instructions, not a compatibility
-claim: CI tests this release with memkernel 0.6.0
+claim: CI tests the bridge and the Release B loop with memkernel 0.6.0
+and 0.9.0, and the composition quickstart with 0.6.0
 ([`docs/compatibility.md`](docs/compatibility.md)). The schema is a published
 contract shared with memkernel's `WikiExporter` and `WikiImporter`; changing
 frontmatter keys, page types or directory names needs a decision record
@@ -587,6 +652,11 @@ print(debt.counts)
 api.audit_flush(paths, dry_run=True)                   # AuditFlushResult
 ```
 
+Both constructors read `WIKI_STUDIO_SIMILAR_PAGES` when `similar_pages` is
+not passed, so a value other than `on` or `off` raises `ValueError` here as
+it exits 1 on the CLI; pass `similar_pages=True` or `False` (or an `env`
+mapping) to decide it in code.
+
 A caller that composes pages itself (memkernel's exporter, a migration
 script) hands them to `propose` and gets a proposal directory `promote`
 accepts, so they pass the same gate as a backend's draft:
@@ -617,6 +687,18 @@ edit = PageEdit("concepts/retry-budget.md", "update", page.text + "\nMore.\n", "
 api.promote(api.propose([edit], paths, name="2026-10-16-retry-budget-more"), paths)
 ```
 
+A harness loop that accepts an edit to one of its skills or to a tool's
+guidance can hand the accepted edit, as a small JSON record, to
+`api.propose_guidance(record, paths)`. It renders a `workflows/<slug>.md`
+page citing the edited file, the task and the evidence, checks it with lint
+and writes a proposal: a create, or an update guarded by the live page's
+sha256. It writes only that proposal; it never promotes, never approves and
+calls no model, so a human reviews the diff and runs `promote` (and
+`approve` on a governed wiki). From the command line,
+`wiki-studio propose --harness-edit <record.json>` makes the same call. The
+record format, the review steps and the rollback procedure are in
+[`docs/harness-guidance.md`](docs/harness-guidance.md).
+
 The functions raise the exceptions in `wiki_studio.errors`; each carries the
 exit code the CLI would use. `backend` may be a name, `None` (resolution
 order as above) or any object with `call(prompt) -> dict`.
@@ -640,12 +722,13 @@ pip install 'wiki-studio[mcp]'
 claude mcp add wiki-studio -- wiki-studio-mcp --root /path/to/project --by agent
 ```
 
-`wiki-studio-mcp` serves eight tools over stdio: `find`, `read_page`,
-`propose`, `promote`, `lint`, `info`, `findings` and `review_state`. The
-wiki, the actor (`--by`) and the default ranker are fixed at launch; no tool
-takes a root, directory, backend or actor, and `approve`, `ingest`, `query`,
-`audit-flush` and `init` are not exposed. `--disable-tool promote` is
-propose-only mode: proposals wait for a person to promote and approve them.
+`wiki-studio-mcp` serves nine tools over stdio: `find`, `read_page`,
+`propose`, `promote`, `lint`, `info`, `findings`, `review_state` and
+`similar`. The wiki, the actor (`--by`) and the default ranker are fixed at
+launch; no tool takes a root, directory, backend or actor, and `approve`,
+`ingest`, `query`, `audit-flush` and `init` are not exposed.
+`--disable-tool promote` is propose-only mode: proposals wait for a person
+to promote and approve them.
 An agent that follows the curator persona approves the pages it changed
 through the CLI, at the revision it read, unless the host reserves approval
 for a person, by propose-only mode or by its project's instructions, for
@@ -656,7 +739,8 @@ example the line
 Under such instructions, on a wiki whose policy approves on promote, the
 persona stops after propose.
 
-Errors are `{error, exit_code, message}` with the exit codes above. Without
+Errors are `{error, exit_code, message}` with the exit codes above; a call
+with an argument the tool does not take is refused with exit 4. Without
 the extra, `wiki-studio-mcp` prints the install instruction and exits 2; the
 base install still imports nothing outside the standard library. Flags,
 results, host configuration and the trace file:
@@ -667,10 +751,12 @@ tool contract: `docs/adr/0003-optional-mcp-dependency-and-tool-contract.md`.
 conformance suite (`python -m conformance.mcp.run --server-cmd
 "wiki-studio-mcp --root {root}"`, twelve cases for each tested protocol
 version, run in CI at the SDK floor and at the newest `mcp<3`) and one
-recorded Claude Code run that passed `check-host-run`
+recorded Claude Code run that passed `check-host-run` at its own commit
 (`conformance/runs/2026-10-29-claude-code-2.1.312/`, Claude Code 2.1.312,
-protocol 2026-07-28; `conformance/runs/README.md`). `docs/compatibility.md`
-lists what has been tested.
+protocol 2026-07-28). That run listed the eight tools of 0.8.0, so it fails
+case 2 at later commits: see "Runs recorded before the ninth tool" in
+[`conformance/runs/README.md`](conformance/runs/README.md).
+`docs/compatibility.md` lists what has been tested.
 
 ## Evidence
 

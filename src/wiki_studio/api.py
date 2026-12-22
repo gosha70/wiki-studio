@@ -40,6 +40,7 @@ import posixpath
 import re
 import shutil
 import stat
+import tempfile
 import warnings
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -54,17 +55,35 @@ from .contract import InfoResult, check_write_contract, describe
 from .discovery import (
     DEFAULT_MAX_CONTEXT_BYTES,
     DEFAULT_RANKER,
+    PAGE_TYPE_KEY,
+    DiscoveryWarning,
     IneligiblePage,
     OmittedPage,
     RankerConfig,
+    _read_index,
     describe_discovery,
     resolve_ranker,
     select,
+    similar_pages,
     validate_max_pages,
 )
 from .errors import ContractViolationError, DriftWarning, OutputWriteError, PathOutsideRootError, SourceMissingError
 from .findings import Finding, FindingsResult
 from .findings import findings as _findings
+from .gate_check import GateCheckResult
+from .gate_check import run as _gate_check_run
+from .harness_guidance import (
+    SOURCE_PREFIX,
+    STAGING_PREFIX,
+    STATE_PROPOSED,
+    STATE_UP_TO_DATE,
+    GuidanceResult,
+    LivePage,
+    existing_proposal,
+    plan_guidance,
+    proposal_fact_warnings,
+    read_record,
+)
 from .health_lint import lint_health
 from .ingestor import DefaultIngestor
 from .ingestor_multi import COLLISION_ERROR, COLLISION_SUFFIX, DefaultMultiIngestor, write_patch_set_dir
@@ -103,11 +122,15 @@ from .proposal import (
 from .proposal import assign_page_ids as _assign_page_ids
 from .prose_lint import run_prose_lint
 from .querier import DEFAULT_MAX_QUERY_PAGES, DefaultQuerier
-from .review import ReviewState, review_states
+from .review import ReviewState, frontmatter_value, review_states
 from .wiki_state import read_page_content
 from .wikilock import WikiLock
 
 if TYPE_CHECKING:
+    import collections.abc
+    from collections.abc import Sequence
+
+    from .discovery import SimilarList, SimilarPage
     from .health_lint import HealthLintResult
     from .ingestor import Backend
     from .paths import WikiPaths
@@ -125,6 +148,8 @@ __all__ = [
     "Finding",
     "FindingsResult",
     "FlushResult",
+    "GateCheckResult",
+    "GuidanceResult",
     "IngestLogRecord",
     "IngestProposal",
     "IngestRequest",
@@ -145,12 +170,14 @@ __all__ = [
     "QueryResult",
     "ReadResult",
     "ReviewState",
+    "SimilarResult",
     "WikiPatchSet",
     "approve",
     "audit_flush",
     "edits_from_dir",
     "find",
     "findings",
+    "gate_check",
     "backend_display_name",
     "check_proposal_name",
     "info",
@@ -161,9 +188,11 @@ __all__ = [
     "prepare_backend",
     "promote",
     "propose",
+    "propose_guidance",
     "query",
     "read_page",
     "review_state",
+    "similar",
 ]
 
 # ``propose --from``: the optional manifest an agent writes beside its draft, mapping each wiki
@@ -649,6 +678,16 @@ def propose(
     overrides) and a ``create`` or ``update`` whose frontmatter carries a key
     reserved for the approval record (``approved``, ``approved_by``,
     ``approval``, ``review_state``).
+
+    When ``paths.similar_pages`` is on (the default; ``WIKI_STUDIO_SIMILAR_PAGES``),
+    each ``create`` is compared with the live wiki after validation and
+    before the lock (:func:`~wiki_studio.discovery.similar_pages`, never a
+    page of this proposal): its ``plan.json`` entry lists up to five pages of
+    its page type, best first, as ``similar_pages``, or says why not as
+    ``similar_pages_error``. A search cache that could not be used is emitted
+    as a :class:`~wiki_studio.discovery.DiscoveryWarning`, once per call
+    however many creates there are. The hint is advisory: it never blocks the
+    proposal.
     """
     check_proposal_name(name)
     # The knowledge contract (FR-009, FR-011): refused on a newer or malformed
@@ -670,6 +709,7 @@ def propose(
         raise ContractViolationError(
             "patch-set failed per-edit semantic validation:\n  - " + "\n  - ".join(per_edit_errors)
         )
+    similar = _similar_for_creates(patch, paths) if paths.similar_pages else None
     output_dir = paths.proposals_dir / name
     proposals_dir_existed = paths.proposals_dir.is_dir()
     # Creating the directory (exclusively, under the wiki lock) is the
@@ -680,7 +720,7 @@ def propose(
     with WikiLock(paths.wiki_dir, paths.lock_timeout) as lock:
         try:
             written = write_patch_set_dir(
-                patch, output_dir, wiki_dir=paths.wiki_dir, on_collision=COLLISION_ERROR, lock=lock
+                patch, output_dir, wiki_dir=paths.wiki_dir, on_collision=COLLISION_ERROR, lock=lock, similar=similar
             )
         except FileExistsError as exc:
             raise OutputWriteError(f"proposal dir already exists: {output_dir}") from exc
@@ -701,6 +741,42 @@ def propose(
                 raise OutputWriteError(f"could not write patch-set dir at {output_dir}: {exc}") from exc
             raise
     return written
+
+
+def _similar_for_creates(patch: WikiPatchSet, paths: WikiPaths) -> dict[int, SimilarList]:
+    """The similar pages of each ``create`` by its index in ``patch.edits``; emits the cache's warnings (FR-020).
+
+    Each distinct warning is emitted once per call, not once per ``create``.
+    """
+    exclude = frozenset(posixpath.normpath(edit.path) for edit in patch.edits)
+    similar: dict[int, SimilarList] = {}
+    emitted: set[str] = set()
+    for index, edit in enumerate(patch.edits):
+        if edit.action != "create":
+            continue
+        listed, notes = similar_pages(paths, edit.new_content, exclude=exclude)
+        for message in notes:
+            if message not in emitted:
+                emitted.add(message)
+                _warn_advisory(message)
+        similar[index] = listed
+    return similar
+
+
+def _warn_advisory(message: str) -> None:
+    """Emit a similar-pages note as a ``DiscoveryWarning`` that a caller's filter can never turn into a failure.
+
+    The hint never raises or blocks a proposal (FR-020). When a caller's filter
+    makes ``DiscoveryWarning`` an error, the note is shown instead of raised:
+    re-emitted once with the ``always`` action, so it still reaches the
+    caller's ``showwarning`` (or a recording ``catch_warnings``).
+    """
+    try:
+        warnings.warn(message, DiscoveryWarning, stacklevel=4)
+    except DiscoveryWarning:
+        with warnings.catch_warnings():
+            warnings.simplefilter("always", DiscoveryWarning)
+            warnings.warn(message, DiscoveryWarning, stacklevel=4)
 
 
 def _discard_partial_proposal(output_dir: Path, paths: WikiPaths, proposals_dir_existed: bool) -> None:
@@ -775,6 +851,85 @@ def promote(
         allow_unguarded_updates=allow_unguarded_updates,
         by=by,
     )
+
+
+# ── propose_guidance: an accepted harness edit as a guidance-page proposal ──
+
+
+def propose_guidance(
+    record: str | os.PathLike[str] | collections.abc.Mapping[str, Any],
+    paths: WikiPaths,
+    *,
+    by: str | None = None,
+) -> GuidanceResult:
+    """Turn one accepted harness edit (the record of ``docs/harness-guidance.md``, version 1) into a proposal.
+
+    The record (a file path, taken as given, or a mapping) is read and
+    checked; the page ``workflows/<slug>.md`` is read once with
+    :func:`read_page`; the edits are planned: a ``create`` with its
+    ``index.md`` and ``log.md`` lines, or an ``update`` guarded by the live
+    page's sha256 with its ``log.md`` line. The proposal directory
+    ``harness-<slug>-<12 hex of the record's sha256>`` is inspected before the
+    live page is compared. The edits are then proposed into a private staging
+    directory and checked there with ``promote(dry_run=True)``, so lint runs
+    before the proposal exists; the staging directory is removed after
+    success and failure, and its warnings are not re-emitted. Only then are
+    the same edits proposed under ``paths.proposals_dir`` with ``source``
+    ``harness-edit:<sha256>`` and the record's ``change_summary`` as rationale.
+    ``by`` names the proposer recorded in ``plan.json``.
+
+    The states of :class:`~wiki_studio.harness_guidance.GuidanceResult`:
+    ``proposed`` (a new proposal), ``already_proposed`` (the same record's
+    proposal exists and still fits the live page) and ``up_to_date`` (no
+    proposal of that name exists and the rendered page equals the live bytes;
+    nothing is written and no proposal is named).
+
+    It never promotes or approves, calls no model, and takes no lock of its
+    own: the verbs it calls take theirs, one after another. A human reviews
+    the proposal and runs ``promote`` and, on a governed wiki, ``approve``.
+
+    Raises, each with nothing written: ``SourceMissingError`` (exit 5) for a
+    missing record file; ``ContractViolationError`` (exit 4) for a malformed
+    record and a refused target page (not a ``workflow``, superseded,
+    deprecated, carrying a key the render does not produce, a malformed
+    ``page_id``, no or a malformed ``last_reviewed``, or an older record) and
+    a page that is not UTF-8; ``PathOutsideRootError`` (exit 7) for a record
+    path outside the root and a symlink at the page path; ``OutputWriteError``
+    (exit 6) for a stale proposal of the same name or one holding a
+    ``receipt.json`` (an interrupted promotion: run ``promote`` on it again);
+    ``PromoteValidationError`` (exit 9) when the proposed page fails lint. An
+    error a called verb raises keeps its code (a lock timeout is 10).
+    """
+    edit = read_record(record, paths)
+    try:
+        live_read = read_page(edit.page_path, paths)
+    except SourceMissingError:
+        live = None
+    else:
+        live = LivePage(text=live_read.text, sha256=live_read.sha256)
+    plan = plan_guidance(edit, live)
+    proposal_dir = paths.proposals_dir / edit.proposal_name
+    if os.path.lexists(proposal_dir):
+        return existing_proposal(proposal_dir, plan, live)
+    if plan.up_to_date:
+        return GuidanceResult(STATE_UP_TO_DATE, None, plan.page, None, ())
+    source = f"{SOURCE_PREFIX}{edit.sha256}"
+    staging = Path(tempfile.mkdtemp(prefix=STAGING_PREFIX)).resolve()
+    try:
+        staging_paths = replace(paths, proposals_dir=staging, similar_pages=False)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            staged = propose(
+                list(plan.edits), staging_paths, name=edit.proposal_name, source=source, rationale=edit.change_summary
+            )
+            promote(staged, staging_paths, dry_run=True, allow_out_of_repo=True)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    written = propose(
+        list(plan.edits), paths, name=edit.proposal_name, source=source, rationale=edit.change_summary, by=by
+    )
+    fact_warnings = proposal_fact_warnings(written, plan.page)
+    return GuidanceResult(STATE_PROPOSED, written, plan.page, plan.action, fact_warnings)
 
 
 # ── approve and review_state: approval bound to the revision and the policy ──
@@ -864,6 +1019,53 @@ def findings(paths: WikiPaths, *, pages: list[str] | None = None) -> FindingsRes
     ``lint --health --strict`` stays the CI gate.
     """
     return _findings(paths, pages=pages)
+
+
+def gate_check(
+    paths: WikiPaths,
+    *,
+    baseline_dir: str | os.PathLike[str] | None = None,
+    receipt_dirs: Sequence[str | os.PathLike[str]] | None = None,
+) -> GateCheckResult:
+    """The gate-record check: every landed content page against its receipt, its archive and its approval.
+
+    Computes design §3.4 of the composition measurement, as amended by D4 (an
+    unapproved draft that landed through the gate is not a breach; it is
+    counted apart). A page of the review set is landed when no
+    ``baseline_dir`` is given, else when the baseline lacks it or its bytes
+    differ; with a baseline, a baseline page the end state lacks is breach
+    ``deleted``. Receipts are read from ``paths``' own ``.applied/`` and from
+    the ``.applied/`` of each ``receipt_dirs`` entry (a proposals directory,
+    such as a bridge's). Each landed page is classed by the first rule that
+    applies: ``no_receipt`` (no usable committed receipt has a planned write
+    for it at its live sha256), ``no_archive`` (no covering receipt's audit
+    archive is complete), ``unreviewed_draft`` (review reason ``draft``),
+    ``superseded`` (review state ``superseded``), ``approved`` (review state
+    ``approved``), else ``no_approval``. Unusable receipts are listed and
+    never cover a page. ``lint_violations`` counts the structural violations
+    of :func:`lint` with its defaults.
+
+    Read-only and model-free: nothing is written, no backend is resolved and
+    no lock is taken; point-in-time, like :func:`review_state`. It counts
+    missing or mismatched records, not forged ones, and cannot say who the
+    approver was. A library function, not a CLI verb, findings kind or MCP
+    tool. ``baseline_dir`` and each ``receipt_dirs`` entry are taken as given
+    (relative to the current directory) and checked before anything is read:
+    ``PathOutsideRootError`` (exit 7) outside the root, ``SourceMissingError``
+    (exit 5) when not an existing directory. A malformed or newer manifest,
+    or a page that is not UTF-8, raises ``ContractViolationError`` (exit 4);
+    a legacy wiki is reported (``governed`` false), not refused.
+    """
+    baseline = None if baseline_dir is None else Path(baseline_dir)
+    extra = tuple(Path(d) for d in receipt_dirs or ())
+    checked = ([("baseline dir", baseline)] if baseline is not None else []) + [("receipt dir", d) for d in extra]
+    for kind, directory in checked:
+        if not paths.within_root(directory):
+            raise PathOutsideRootError(f"{kind} is outside the repository tree: {directory}\n  Repo root: {paths.root}")
+        if not directory.is_dir():
+            raise SourceMissingError(f"{kind} not found or not a directory: {directory}")
+    lint_violations = len(lint(paths).violations)
+    return _gate_check_run(paths, baseline_dir=baseline, receipt_dirs=extra, lint_violations=lint_violations)
 
 
 def nightly(
@@ -966,6 +1168,72 @@ def read_page(path: str | os.PathLike[str], paths: WikiPaths) -> ReadResult:
     except UnicodeDecodeError as exc:
         raise ContractViolationError(f"page is not valid UTF-8: {paths.wiki_label}/{rel}: {exc}") from exc
     return ReadResult(path=rel, data=content.data, text=content.text, sha256=content.sha256)
+
+
+# ── similar: the pages most like one page, on request ─────────
+
+
+@dataclass(frozen=True)
+class SimilarResult:
+    """The pages most like one wiki page, best first (at most 5), or ``error`` saying why the list was not computed.
+
+    ``path`` is the page as :func:`read_page` normalises it and ``page_type``
+    its frontmatter value (None when it has none). ``warnings`` are the search
+    cache's, returned here and never emitted.
+    """
+
+    path: str
+    page_type: str | None
+    pages: tuple[SimilarPage, ...]
+    error: str | None
+    warnings: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        """The result as JSON-ready data; ``pages`` has the shape of ``plan.json``'s ``edits[].similar_pages``."""
+        return {
+            "path": self.path,
+            "page_type": self.page_type,
+            "pages": [{"path": p.path, "title": p.title} for p in self.pages],
+            "error": self.error,
+            "warnings": list(self.warnings),
+        }
+
+
+def similar(page: str | os.PathLike[str], paths: WikiPaths) -> SimilarResult:
+    """List the pages most like the existing wiki page ``page``, ranked as :func:`propose`'s hint ranks them.
+
+    A hint on request, never a check or an alert. It is exactly one call to
+    :func:`wiki_studio.discovery.similar_pages` with the page's text and the
+    page itself excluded, so on one wiki state it equals that call. It need
+    not equal the hint the page got when it was proposed: the page is now in
+    the index, where it counts in the word statistics, and other pages may
+    have changed since.
+
+    Raises ``PathOutsideRootError`` (exit 7) for an absolute path, a ``..``
+    escape or a symlink; ``SourceMissingError`` (exit 5) when there is no such
+    page or the wiki has no usable ``index.md``; ``ContractViolationError``
+    (exit 4) when the page is not valid UTF-8. A list that could not be
+    computed (no FTS5, a ranking error) is a result with ``error`` set and no
+    pages, never an exception.
+
+    Takes no lock, calls no model and writes nothing but the search cache, as
+    :func:`find` does. ``WIKI_STUDIO_SIMILAR_PAGES`` turns off the hint, not
+    this call. The contract is in ``docs/consumers.md``.
+    """
+    read = read_page(page, paths)
+    index_md, _index_bytes = _read_index(paths.wiki_dir)
+    if not index_md:
+        raise SourceMissingError(
+            f"{paths.wiki_label}/index.md not found; nothing to find. Run `wiki-studio init` to create the wiki."
+        )
+    listed, notes = similar_pages(paths, read.text, exclude=frozenset({read.path}))
+    return SimilarResult(
+        path=read.path,
+        page_type=frontmatter_value(read.text, PAGE_TYPE_KEY),
+        pages=listed.pages,
+        error=listed.error,
+        warnings=notes,
+    )
 
 
 # ── init ──────────────────────────────────────────────────────

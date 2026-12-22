@@ -8,8 +8,11 @@ registered under its name with the signature the SDK turns into its input
 schema; its result becomes a tool result whose text is the JSON object, and an
 ``IngestError`` or ``ValueError`` becomes an error result
 ``{error, exit_code, message}`` (anything else ``InternalError`` with the class
-name only). stdout carries protocol frames only: logging and warnings go to
-stderr, and the wire observer of :mod:`.trace` relays the frames unchanged.
+name only). Every listed input schema sets ``additionalProperties: false``,
+and a call naming any other argument is refused before the tool runs, as an
+exit-4 error result naming it (the SDK's argument model would drop it).
+stdout carries protocol frames only: logging and warnings go to stderr, and
+the wire observer of :mod:`.trace` relays the frames unchanged.
 """
 
 from __future__ import annotations
@@ -22,10 +25,10 @@ import typing
 from typing import TYPE_CHECKING, Any, Final
 
 from .. import __version__
-from ..errors import IngestError
+from ..errors import ContractViolationError, IngestError
 from . import EXIT_LAUNCH_ERROR, INSTALL_INSTRUCTION
 from .config import PROG, LaunchError, describe_launch, parse_launch
-from .tools import WikiTools, error_payload
+from .tools import WikiTools, argument_names, check_arguments, error_payload
 from .trace import WireObserver, observed_stdio, open_trace
 
 if TYPE_CHECKING:
@@ -39,6 +42,8 @@ except ImportError as exc:  # the mcp extra is not installed
 
 SERVER_NAME = "wiki-studio"
 TRANSPORT_STDIO: Final = "stdio"
+# The JSON Schema keyword every listed input schema sets to false: no argument beyond the tool's own.
+ADDITIONAL_PROPERTIES: Final = "additionalProperties"
 LOG_FORMAT = f"{PROG}: %(levelname)s %(name)s: %(message)s"
 
 logger = logging.getLogger(__name__)
@@ -83,13 +88,47 @@ def as_tool(name: str, method: Callable[..., dict[str, Any]]) -> Callable[..., C
     return call
 
 
-def build_server(tools: WikiTools) -> MCPServer:
-    """An ``MCPServer`` with exactly the live tools registered: no resources, prompts or other tools."""
-    server: MCPServer = MCPServer(name=SERVER_NAME, version=__version__)
-    for name, method in tools.registry().items():
-        description = inspect.cleandoc(method.__doc__ or name)
-        server.add_tool(as_tool(name, method), name=name, description=description, structured_output=False)
-    return server
+class WikiServer(MCPServer[Any]):
+    """The SDK's ``MCPServer`` with exactly the live tools, each refusing an argument it does not take.
+
+    The SDK builds each tool's arguments into a model that drops an unknown
+    key, so the refusal happens here, in the server's public ``list_tools``
+    and ``call_tool``: each listed input schema gains
+    ``additionalProperties: false``, and a call to a live tool naming any
+    other argument returns the exit-4 error result without running the tool.
+    A name that is not a live tool (one ``--disable-tool`` removed) is left
+    to the SDK's unknown-tool error.
+    """
+
+    def __init__(self, tools: WikiTools) -> None:
+        super().__init__(name=SERVER_NAME, version=__version__)
+        self._arguments: dict[str, frozenset[str]] = {}
+        for name, method in tools.registry().items():
+            description = inspect.cleandoc(method.__doc__ or name)
+            self.add_tool(as_tool(name, method), name=name, description=description, structured_output=False)
+            self._arguments[name] = argument_names(method)
+
+    async def list_tools(self) -> list[Any]:
+        """The SDK's tool list, each input schema with ``additionalProperties: false``."""
+        return [
+            tool.model_copy(update={"input_schema": {**tool.input_schema, ADDITIONAL_PROPERTIES: False}})
+            for tool in await super().list_tools()
+        ]
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
+        """The exit-4 error result for an unknown argument to a live tool; otherwise the SDK's call."""
+        allowed = self._arguments.get(name)
+        if allowed is not None:
+            try:
+                check_arguments(name, arguments, allowed)
+            except ContractViolationError as exc:
+                return tool_result(error_payload(exc), is_error=True)
+        return await super().call_tool(name, arguments, context=context)
+
+
+def build_server(tools: WikiTools) -> WikiServer:
+    """A server with exactly the live tools registered: no resources, prompts or other tools."""
+    return WikiServer(tools)
 
 
 def serve(argv: list[str]) -> int:

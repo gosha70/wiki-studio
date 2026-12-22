@@ -96,7 +96,7 @@ or in the project's `.mcp.json`:
 
 ## Tools
 
-The surface is exactly eight tools. Each one is a single synchronous call
+The surface is exactly nine tools. Each one is a single synchronous call
 into `wiki_studio.api`, and the SDK runs it on a worker thread, so a tool
 that waits for the wiki lock does not block other requests. Every result is
 a JSON object. It arrives as the tool result's one text block and as its
@@ -107,7 +107,8 @@ structured content. Paths in results are relative to the project root
 |---|---|---|
 | `find` | `question: str`, `max_pages: int = 5` (1..5), `max_bytes: int = 65536`, `ranker: str \| null` (per-call override of the launch default) | The `find --json` object: `question`, `index`, `pages[]` (`path`, `file`, `title`, `sha256`, `bytes`), `ranker`, `fallback_reason`, `bytes_loaded`, `max_bytes`, `ranker_config_hash`, `omitted[]`, `ineligible[]`, `warnings` |
 | `read_page` | `path: str` (wiki-relative) | `{path, sha256, content}`, as `read --json` |
-| `propose` | `edits: [{path, action, content, base_sha256?}]`, `name: str \| null`, `rationale: str = ""` | `{name, proposal_dir, warnings}` |
+| `similar` | `path: str` (wiki-relative) | `{path, page_type, pages: [{path, title}], error, warnings}`, as `similar --json` |
+| `propose` | `edits: [{path, action, content, base_sha256?}]`, `name: str \| null`, `rationale: str = ""` | `{name, proposal_dir, warnings, similar_pages}` |
 | `promote` | `name: str`, `dry_run: bool = false` | `{applied_paths, archived_dir, dry_run, unguarded_paths, warnings, approved_paths}` |
 | `lint` | `health: bool = false`, `prose: bool = false`, `strict: bool = false` | `{violations, pages_checked, audit_errors, health: {pages_checked, findings[]} \| null, prose: {pages_checked, findings[]} \| null, passed}` |
 | `info` | (none) | `info --json`'s contract keys (`package_version`, `schema_contract`, `formats`, `capabilities`, `manifest`, `discovery`) plus `adapter` |
@@ -118,6 +119,18 @@ Details:
 
 - **`find`**: model-free page selection, the same as the `find` verb.
   `max_pages` outside 1..5 is a `ValueError` error result.
+- **`similar`**: for one existing page, at most 5 index-linked,
+  non-superseded pages of its own page type, best first, ranked as
+  `propose`'s `similar_pages`. It is a hint on request, never a check. It is
+  read only, takes no lock and calls no model, and
+  `WIKI_STUDIO_SIMILAR_PAGES` does not apply to it.
+  - A missing page, or a wiki without a usable `index.md`, is an exit-5 error
+    result. A path outside the wiki or through a symlink is exit 7, and a
+    page that is not UTF-8 is exit 4.
+  - A list that could not be computed (for example without FTS5) is a normal
+    result: `error` says why and `pages` is empty.
+  - The contract is in
+    [`consumers.md`](consumers.md#any-host-similar-pages-on-request).
 - **`propose`**: `action` is one of `create`, `update`, `append-index` or
   `append-log`. An `update` carries `read_page`'s `sha256` as `base_sha256`.
   An edit with any other key, or without a string `path`, `action` or
@@ -126,6 +139,12 @@ Details:
   - `plan.json` records `source: "mcp"` and `backend: "mcp"`.
   - Every `create` gets a `page_id`, as with `propose --from`.
   - Schema drift on a managed wiki is reported in `warnings`.
+  - `similar_pages` is read from the written `plan.json`: one object per
+    `create` in edit order, `{"path", "pages": [{"path", "title"}, ...]}` or
+    `{"path", "error"}` when the list was not computed; `[]` when the
+    proposal has no create or the server was launched with
+    `WIKI_STUDIO_SIMILAR_PAGES=off`. It is advisory (see
+    `docs/patch-set-format.md`, `edits[].similar_pages`).
   - The proposal is written under the proposals directory; the wiki is not
     touched.
 - **`promote`**: `name` must be one path component of ASCII letters,
@@ -161,6 +180,20 @@ result shapes above are defined here.
   `lock_timeout` or `ranker_config`. An agent may choose the ranker per
   call, but never its weights or tokenizer. MCP roots advertised by the
   client are not read and never widen the configured layout.
+- **No unknown argument.** Every tool's input schema sets
+  `additionalProperties: false`, and a call naming an argument the tool
+  does not take is refused before the tool runs: an error result
+  `{"error": "ContractViolationError", "exit_code": 4, "message": ...}`
+  whose message names each unknown argument and the arguments the tool
+  takes, for example
+  `similar: unknown argument(s) k; similar takes path`. A forbidden name
+  above is refused the same way. Before this change the SDK dropped an
+  unknown argument and the call ran without it. A tool removed by
+  `--disable-tool` still gets the SDK's unknown-tool error. The check runs
+  first, so a call with an unknown argument and a wrongly typed one gets
+  exit 4; a call whose only fault is an argument of the wrong type is
+  still refused by the SDK itself, with its own validation message rather
+  than this shape.
 - **`--disable-tool`** only removes tools. With **`--disable-tool
   promote`** the server runs in **propose-only mode**: the agent's proposals
   wait in the proposals directory for a person to `promote` and `approve`
@@ -190,7 +223,8 @@ result shapes above are defined here.
 - **Errors.** Every wiki-studio error and every `ValueError` raised by a
   tool becomes an error result (`isError: true`) whose text is
   `{error, exit_code, message}`, with the exit codes of the CLI table
-  (`README.md`, Exit codes; `ValueError` is 1). Any other exception becomes
+  (`README.md`, Exit codes; `ValueError` is 1). An unknown argument is
+  exit 4, as above. Any other exception becomes
   `{error: "InternalError", exit_code: 1, message: <class name>}`, with no
   traceback or path. The traceback goes to stderr.
 
@@ -208,10 +242,10 @@ With `--trace PATH`, the server appends one JSON line per request to
 - Page content, question text, edit content and file paths are never
   traced, and no other string the client chooses is copied either:
   `method` is one of the protocol's request methods and `tool` one of the
-  eight tools, or else the literal `unknown`; `arg_keys` keeps only the
+  nine tools, or else the literal `unknown`; `arg_keys` keeps only the
   names in the tool's input schema, `result_keys` only the tool's own
   result keys (and an error result's `error`, `exit_code`, `message`), and
-  `tool_names` only the eight. Whatever else a frame carries is counted in
+  `tool_names` only the nine. Whatever else a frame carries is counted in
   `unknown_arg_keys`, `unknown_result_keys` and `unknown_tool_names`
   (`0` on a clean line). `client_name` and `client_version` are the strings
   the host sent in `initialize`, as FR-041 asks, or, on the 2026-07-28
@@ -238,8 +272,8 @@ With `--trace PATH`, the server appends one JSON line per request to
   - `review_state`: `states` (count), `approved` (count);
   - any error result: `{"exit_code": N, "error": <class>}`, the class only
     when it is one of wiki-studio's own error names, `ValueError` or
-    `InternalError` (null for a protocol-level error); `lint`, `info` and
-    `findings`: null.
+    `InternalError` (null for a protocol-level error); `lint`, `info`,
+    `findings` and `similar`: null.
 - The file is opened append-only and must lie outside the wiki. A path
   inside the wiki, a symlink (the file is opened without following one, and
   must be a regular file), or one that cannot be opened, is a launch error
@@ -281,9 +315,11 @@ client over stdio. It runs once per tested protocol version:
 `--trace PATH` to every launch. Each version runs twelve named cases:
 
 1. The server negotiates the version, or refuses it cleanly.
-2. `tools/list` is exactly the eight tools, with none of the forbidden
-   arguments. Started with `--disable-tool promote`, the list lacks
-   `promote`, a `promote` call is an error, and the other seven work.
+2. `tools/list` is exactly the nine tools, with none of the forbidden
+   arguments and every input schema setting `additionalProperties: false`.
+   A call to each tool with an unknown argument is an exit-4 error result
+   naming it. Started with `--disable-tool promote`, the list lacks
+   `promote`, a `promote` call is an error, and the other eight work.
 3. `find` returns at most five index-linked pages within the budget and
    names its ranker.
 4. `read_page`'s `sha256` is the file's. An absolute path, `../` and a
@@ -328,7 +364,7 @@ content, so a host run proves less than the protocol suite does, and the
 checker says so:
 
 - `proved` from the trace's evidence lines: case 2 (the `tools/list` line
-  names exactly the eight tools; the argument schemas are the suite's),
+  names exactly the nine tools; the argument schemas are the suite's),
   case 3 (every `find` within five pages and within its `max_pages`, a
   ranker named, every page with a sha256; index linkage and the byte budget
   are the suite's) and case 4 (`read_page` returned a sha256, and a
@@ -363,6 +399,18 @@ exit evidence. `conformance/runs/README.md`
 gives the run directory's layout and the Claude Code
 (`claude -p --mcp-config`) and Kiro instructions. The owner performs host
 runs outside CI. `docs/compatibility.md` lists what has been run.
+
+**Runs recorded before the ninth tool.** A recorded run is checked with the
+suite at its own `wiki_studio_commit`. Both runs under `conformance/runs/`
+(wiki-studio 0.8.0, eight tools) stay as recorded, with the verdict recorded
+then. The 2026-10-28 run already fails case 2 at commit `5adb747`, before the
+ninth tool, `similar`: its manifest's `protocol_version` is null, which the
+checker's missing-key check (`HOST_MANIFEST_KEYS` in
+`conformance/mcp/run.py`) counts as missing, and that check runs before the
+tool names. The 2026-10-29 run passed, and fails case 2 at later commits only
+because the tool set is now nine, by design. A host that wants the old
+surface launches with `--disable-tool similar`. The nine-tool build has no
+host run until the owner records one, which happens outside CI.
 
 ## What the adapter does not do
 

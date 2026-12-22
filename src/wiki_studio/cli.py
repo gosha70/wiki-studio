@@ -49,6 +49,7 @@ from .errors import (
     PromoteValidationError,
 )
 from .fact_diff import FACT_ERROR_UNREADABLE
+from .ingestor_multi import SIMILAR_PAGES_ERROR_KEY, SIMILAR_PAGES_KEY
 from .paths import (
     DEFAULT_LOCK_TIMEOUT,
     DEFAULT_PROPOSALS_DIR,
@@ -58,6 +59,7 @@ from .paths import (
     ENV_PROPOSALS_DIR,
     ENV_ROOT,
     ENV_SEARCH_CACHE,
+    ENV_SIMILAR_PAGES,
     ENV_SOURCE_ROOTS,
     ENV_WIKI_DIR,
     MANIFEST_NAME,
@@ -182,7 +184,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         prog="wiki-studio",
         description=(
             "Karpathy-pattern LLM Wiki maintainer. Verbs: "
-            "init|ingest|propose|promote|approve|read|query|find|lint|findings|nightly|audit-flush|info. "
+            "init|ingest|propose|promote|approve|read|query|find|similar|lint|findings|nightly|audit-flush|info. "
             "``wiki-studio <verb> --help`` for per-verb help."
         ),
         epilog=(
@@ -549,17 +551,29 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
 
     # ── propose ────────────────────────────────────────────────
-    p_propose = sub.add_parser(
-        "propose",
-        parents=[common],
-        help="Write a patch-set from files you wrote yourself, no model involved: --from DIR is laid out "
+    propose_help = (
+        "Write a patch-set from files you wrote yourself, no model involved: --from DIR is laid out "
         "like the wiki (concepts/<slug>.md, decisions/<slug>.md, ...); DIR/index.md and DIR/log.md hold "
         "the lines to append, one per line. Validated like ingest output; --promote applies it at once. "
-        "The first line of output is the proposal directory.",
+        "The first line of output is the proposal directory. Each new page's most similar existing pages "
+        f"of its type are printed to stderr as 'similar:' lines, a hint only ({ENV_SIMILAR_PAGES}=off turns "
+        "them off). --harness-edit FILE instead proposes the workflows/<slug>.md guidance page of one accepted "
+        "harness edit (the record of docs/harness-guidance.md, version 1): it never promotes or approves, "
+        "calls no model, and refuses --promote, --name and --rationale (exit 4); the state (proposed, "
+        "already_proposed, up_to_date) goes to stderr as 'harness-edit: <state> <page>'."
     )
-    p_propose.add_argument("--from", dest="source_dir", type=Path, required=True, help="Directory of files.")
+    p_propose = sub.add_parser("propose", parents=[common], help=propose_help, description=propose_help)
+    propose_input = p_propose.add_mutually_exclusive_group(required=True)
+    propose_input.add_argument("--from", dest="source_dir", type=Path, help="Directory of files.")
+    propose_input.add_argument(
+        "--harness-edit",
+        dest="harness_edit",
+        metavar="FILE",
+        type=Path,
+        help="An accepted harness-edit record (JSON, version 1): propose its workflow guidance page.",
+    )
     p_propose.add_argument("--name", help="Proposal directory name (default: <date>-<time>-<from-dir-name>, unique).")
-    p_propose.add_argument("--rationale", default="", help="Why, recorded in plan.json and the audit archive.")
+    p_propose.add_argument("--rationale", default=None, help="Why, recorded in plan.json and the audit archive.")
     p_propose.add_argument("--promote", action="store_true", help="Promote the patch-set right after writing it.")
     p_propose.add_argument(
         "--allow-out-of-repo",
@@ -607,6 +621,20 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p_find.add_argument("--json", action="store_true", help="Print the result as one JSON object.")
     _add_discovery_flags(p_find)
 
+    # ── similar ────────────────────────────────────────────────
+    similar_help = (
+        f"List up to {discovery.SIMILAR_PAGES_K} index-linked, non-superseded pages of the page's own page type "
+        "most like it, best first, ranked as propose's 'similar:' lines are. A hint on request, never a check: "
+        "unrelated pages are listed beside any real match. Reads only, calls no model and writes only the search "
+        f"cache; {ENV_SIMILAR_PAGES} does not apply. A list that could not be computed is reported on stderr and "
+        "exits 0."
+    )
+    p_similar = sub.add_parser("similar", parents=[common], help=similar_help, description=similar_help)
+    p_similar.add_argument("page", help="Wiki-relative page path, as index.md links it.")
+    p_similar.add_argument(
+        "--json", action="store_true", help="Print path, page_type, pages, error and warnings as one JSON object."
+    )
+
     return parser
 
 
@@ -645,6 +673,27 @@ def _print_fact_warnings(patch_dir: Path | None) -> None:
             print(f"fact-check: {edit['path']}: {len(items)} item(s) removed", file=sys.stderr)
             for item in items:
                 print(f"  - {item}", file=sys.stderr)
+
+
+def _print_similar_pages(patch_dir: Path) -> None:
+    """Print each create's ``similar_pages`` (or ``similar_pages_error``) from ``<patch_dir>/plan.json`` to stderr.
+
+    One ``similar: <edit path>: <listed path>  <title>`` line per listed page, one
+    ``similar: <edit path>: not computed (<error>)`` line when the list was not
+    computed, nothing for an empty list. Advisory: never an exit code (FR-023), so
+    an unreadable ``plan.json`` prints nothing.
+    """
+    try:
+        plan = json.loads((patch_dir / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    for edit in plan.get("edits", []):
+        error = edit.get(SIMILAR_PAGES_ERROR_KEY)
+        if error:
+            print(f"similar: {edit['path']}: not computed ({error})", file=sys.stderr)
+            continue
+        for page in edit.get(SIMILAR_PAGES_KEY) or []:
+            print(f"similar: {edit['path']}: {page['path']}  {page['title']}", file=sys.stderr)
 
 
 def _do_ingest(args: argparse.Namespace) -> int:
@@ -1023,20 +1072,56 @@ def _default_proposal_name(source_dir: Path, proposals_dir: Path | None = None) 
     return name
 
 
+def _do_propose_harness_edit(args: argparse.Namespace) -> int:
+    """The guidance page of one accepted harness edit, proposed only (never promoted or approved)."""
+    refused = [
+        flag
+        for flag, given in (
+            ("--promote", args.promote),
+            ("--name", args.name is not None),
+            ("--rationale", args.rationale is not None),
+        )
+        if given
+    ]
+    if refused:
+        raise ContractViolationError(
+            f"--harness-edit does not take {', '.join(refused)}: the path only proposes, under a name and "
+            "with a rationale taken from the record; promote the proposal yourself after reviewing it"
+        )
+    paths = _paths_from_args(args)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", DriftWarning)
+        warnings.simplefilter("always", discovery.DiscoveryWarning)
+        result = api.propose_guidance(args.harness_edit, paths, by=args.by)
+    for warning in caught:
+        if issubclass(warning.category, DriftWarning | discovery.DiscoveryWarning):
+            print(f"warning: {warning.message}", file=sys.stderr)
+    if result.proposal_dir is not None:
+        print(str(result.proposal_dir))
+        print(f"  {result.action} {result.page}")
+        _print_fact_warnings(result.proposal_dir)
+    print(f"harness-edit: {result.state} {result.page}", file=sys.stderr)
+    return 0
+
+
 def _do_propose(args: argparse.Namespace) -> int:
     """Patch-set from agent-written files (no backend); optionally promote it."""
+    if args.harness_edit is not None:
+        return _do_propose_harness_edit(args)
     paths = _paths_from_args(args)
-    edits = api.edits_from_dir(args.source_dir, paths, rationale=args.rationale)
+    rationale = args.rationale if args.rationale is not None else ""
+    edits = api.edits_from_dir(args.source_dir, paths, rationale=rationale)
     name = args.name or _default_proposal_name(args.source_dir, paths.proposals_dir)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", DriftWarning)
+        warnings.simplefilter("always", discovery.DiscoveryWarning)
         # Agent-written creates get a fresh page_id in the preview, so the commit carries the same bytes (FR-014).
         written = api.propose(
             edits,
             paths,
             name=name,
             source=str(args.source_dir),
-            rationale=args.rationale,
+            rationale=rationale,
             backend="cli",
             by=args.by,
             assign_page_ids=True,
@@ -1044,11 +1129,16 @@ def _do_propose(args: argparse.Namespace) -> int:
     drift = [str(w.message) for w in caught if issubclass(w.category, DriftWarning)]
     for message in drift:
         print(f"warning: {message}", file=sys.stderr)
+    # The similar-pages hint's search-cache warnings (it ranked in memory instead), printed as find prints them.
+    for warning in caught:
+        if issubclass(warning.category, discovery.DiscoveryWarning):
+            print(f"warning: {warning.message}", file=sys.stderr)
     print(str(written))
     for edit in edits:
         print(f"  {edit.action} {edit.path}")
     # Before the optional promote, so the curator sees what an update drops before it lands.
     _print_fact_warnings(written)
+    _print_similar_pages(written)
     if not args.promote:
         return 0
     result = api.promote(
@@ -1091,6 +1181,28 @@ def _do_find(args: argparse.Namespace) -> int:
     return 0
 
 
+SIMILAR_NONE_LINE = "no other index-linked, non-superseded page of this page type matched."
+
+
+def _do_similar(args: argparse.Namespace) -> int:
+    """The pages most like one existing page, a hint on request; a list not computed is a notice, not an error."""
+    result = api.similar(args.page, _paths_from_args(args))
+    for warning in result.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    if result.error is not None:
+        print(f"similar: {result.path}: not computed ({result.error})", file=sys.stderr)
+    if args.json:
+        print(json.dumps(result.as_dict(), indent=2))
+        return 0
+    if result.error is not None:
+        return 0
+    for rank, page in enumerate(result.pages, start=1):
+        print(f"{rank}. {page.path}  {page.title}")
+    if not result.pages:
+        print(SIMILAR_NONE_LINE)
+    return 0
+
+
 _VERBS = (
     "ingest",
     "promote",
@@ -1105,6 +1217,7 @@ _VERBS = (
     "propose",
     "find",
     "read",
+    "similar",
 )
 
 # Global options that take a value; their value is not a positional for the legacy shim.
@@ -1187,6 +1300,7 @@ def main(argv: list[str] | None = None) -> int:
         "propose": _do_propose,
         "find": _do_find,
         "read": _do_read,
+        "similar": _do_similar,
     }
     handler = dispatch.get(args.verb)
     if handler is None:

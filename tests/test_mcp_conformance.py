@@ -31,7 +31,7 @@ from unittest.mock import patch
 from conformance.mcp import run
 from wiki_studio import errors
 from wiki_studio.mcp_adapter.config import LaunchError, parse_launch
-from wiki_studio.mcp_adapter.tools import WikiTools, error_payload
+from wiki_studio.mcp_adapter.tools import WikiTools, argument_names, check_arguments, error_payload
 from wiki_studio.mcp_adapter.trace import TRACE_KEYS, WireObserver, open_trace
 
 HAS_MCP = importlib.util.find_spec("mcp") is not None
@@ -154,20 +154,39 @@ class InProcessSession:
     An unregistered tool raises, as the SDK's refusal reads; with
     ``unknown_tool_as_payload`` it is instead a wiki-studio error result, as
     a server that ran the name through its own error path would answer.
+    Each listed schema closes its arguments and an unknown argument is the
+    adapter's exit-4 error result, as ``wiki-studio-mcp`` answers; with
+    ``open_schemas`` the schemas leave ``additionalProperties`` unset, and with
+    ``drop_unknown_arguments`` an unknown argument is dropped and the tool
+    runs, as the SDK alone would do.
     """
 
     def __init__(
-        self, tools: WikiTools, extra_tool: str | None = None, *, unknown_tool_as_payload: bool = False
+        self,
+        tools: WikiTools,
+        extra_tool: str | None = None,
+        *,
+        unknown_tool_as_payload: bool = False,
+        open_schemas: bool = False,
+        drop_unknown_arguments: bool = False,
     ) -> None:
         self.tools = tools
         self.extra_tool = extra_tool
         self.unknown_tool_as_payload = unknown_tool_as_payload
+        self.open_schemas = open_schemas
+        self.drop_unknown_arguments = drop_unknown_arguments
+
+    def schema(self, name: str) -> dict[str, Any]:
+        method = self.tools.registry().get(name)
+        names = argument_names(method) if method is not None else frozenset()
+        closed = {} if self.open_schemas else {run.ADDITIONAL_PROPERTIES: False}
+        return {"type": "object", "properties": {key: {} for key in sorted(names)}, **closed}
 
     async def list_tools(self) -> _Listed:
         names = list(self.tools.registry())
         if self.extra_tool:
             names.append(self.extra_tool)
-        return _Listed([_Dumped({"name": name, "inputSchema": {"type": "object", "properties": {}}}) for name in names])
+        return _Listed([_Dumped({"name": name, "inputSchema": self.schema(name)}) for name in names])
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> _Dumped:
         method = self.tools.registry().get(name)
@@ -176,7 +195,11 @@ class InProcessSession:
             return _Dumped({"content": [{"type": "text", "text": json.dumps(payload)}], "isError": True})
         if method is None:
             raise LookupError(f"unknown tool {name}")
+        allowed = argument_names(method)
+        if self.drop_unknown_arguments:
+            arguments = {key: value for key, value in arguments.items() if key in allowed}
         try:
+            check_arguments(name, arguments, allowed)
             payload, is_error = method(**arguments), False
         except (errors.IngestError, ValueError) as exc:
             payload, is_error = error_payload(exc), True
@@ -192,10 +215,10 @@ class TestCaseLogic(unittest.TestCase):
         self.version_run = run.VersionRun("2025-06-18", ["unused"], Path(self._tmp.name).resolve(), None)
 
     def serve(
-        self, launch: run.Launch, *flags: str, extra_tool: str | None = None, unknown_tool_as_payload: bool = False
+        self, launch: run.Launch, *flags: str, extra_tool: str | None = None, **lenience: bool
     ) -> InProcessSession:
         config = parse_launch(["--root", str(launch.root), "--by", run.LAUNCH_ACTOR, *flags], env={})
-        return InProcessSession(WikiTools(config), extra_tool, unknown_tool_as_payload=unknown_tool_as_payload)
+        return InProcessSession(WikiTools(config), extra_tool, **lenience)
 
     def statuses(self) -> dict[int, str]:
         return {number: result.status for number, result in self.version_run.results.items()}
@@ -218,6 +241,25 @@ class TestCaseLogic(unittest.TestCase):
         asyncio.run(vr._main_cases(main)(self.serve(main, extra_tool="approve")))
         self.assertEqual(vr.results[2].status, run.FAIL)
         self.assertIn("approve", vr.results[2].detail)
+
+    def test_a_server_that_takes_unknown_arguments_fails_the_surface_case(self) -> None:
+        """An open input schema, or an unknown argument dropped while the tool runs, fails case 2 (ADR-0003 amended)."""
+        cases = {
+            "open-schemas": (True, False, "does not set additionalProperties: false"),
+            "dropped-arguments": (False, True, "expected an exit-4 error naming it"),
+        }
+        for label, (open_schemas, drop_unknown, detail) in cases.items():
+            with self.subTest(label):
+                base = Path(self._tmp.name).resolve() / label
+                base.mkdir()
+                vr = run.VersionRun("2025-06-18", ["unused"], base, None)
+                main = vr.launch("main", run.VARIANT_DEFAULT)
+                session = self.serve(main, open_schemas=open_schemas, drop_unknown_arguments=drop_unknown)
+                asyncio.run(vr._main_cases(main)(session))
+                self.assertEqual(vr.results[2].status, run.FAIL)
+                self.assertIn(detail, vr.results[2].detail)
+                # The refusal calls are harmless when a server runs them: the later cases still pass.
+                self.assertEqual(vr.results[5].status, run.PASS, vr.results[5].line())
 
     def test_a_promoting_propose_only_server_fails_the_surface_case(self) -> None:
         vr = self.version_run
@@ -552,7 +594,7 @@ class TestCheckHostRun(unittest.TestCase):
         self.assertIn("containment is not provable from this run", results[4].detail)
         self.assertIn("exit 7", results[4].detail)
 
-    def test_a_tools_list_without_the_eight_names_fails_case_2(self) -> None:
+    def test_a_tools_list_without_the_nine_names_fails_case_2(self) -> None:
         run_dir = self.record_run()
 
         def drop_promote(record: dict[str, Any]) -> dict[str, Any]:
@@ -562,6 +604,21 @@ class TestCheckHostRun(unittest.TestCase):
 
         self.rewrite_trace(run_dir, drop_promote)
         self.assertEqual(self.statuses(run_dir)[2], run.FAIL)
+
+    def test_an_eight_tool_trace_fails_case_2(self) -> None:
+        """A run recorded before ``similar`` (the runs under conformance/runs/) passes only at its own commit."""
+        run_dir = self.record_run()
+
+        def drop_similar(record: dict[str, Any]) -> dict[str, Any]:
+            if record["method"] == run.METHOD_LIST:
+                record["tool_names"] = [n for n in record["tool_names"] if n != run.TOOL_SIMILAR]
+            return record
+
+        self.rewrite_trace(run_dir, drop_similar)
+        results = {r.number: r for r in run.check_host_run(run_dir)}
+        self.assertEqual(results[2].status, run.FAIL)
+        self.assertIn("expected the nine", results[2].detail)
+        self.assertEqual({n for n, r in results.items() if r.status != run.PASS}, {2})
 
     def test_a_tampered_end_state_or_scenario_fails_case_2(self) -> None:
         run_dir = self.record_run()

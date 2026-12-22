@@ -19,8 +19,13 @@ from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from wiki_studio.paths import ENV_SIMILAR_PAGES
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+# The developer's shell must not decide the suite: tests that need a value set it with mock.patch.dict.
+os.environ.pop(ENV_SIMILAR_PAGES, None)
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 SAMPLE_INCIDENT = FIXTURES_DIR / "sample-incident.md"

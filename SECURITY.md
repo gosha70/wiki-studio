@@ -92,14 +92,17 @@ advisory unless you ask otherwise.
   records is not a vulnerability; a way to make wiki-studio record a name
   the caller did not supply is.
 - The optional MCP adapter (`wiki-studio-mcp`, the `mcp` extra, from 0.8.0)
-  is the agent surface. It serves exactly eight tools over stdio: `find`,
-  `read_page`, `propose`, `promote`, `lint`, `info`, `findings` and
-  `review_state`. `approve`, `ingest`, `query`, `audit-flush` and `init` are
-  not tools, and no tool takes a root, directory, backend, actor or
-  escape-hatch argument: the layout, the actor and the default ranker are
-  fixed when the host launches the server, the proposals directory must lie
-  inside the root (a launch error otherwise, so `promote` never needs
-  `allow_out_of_repo`), and client-advertised MCP roots are ignored.
+  is the agent surface. It serves exactly nine tools over stdio: `find`,
+  `read_page`, `propose`, `promote`, `lint`, `info`, `findings`,
+  `review_state` and `similar`. `approve`, `ingest`, `query`, `audit-flush`
+  and `init` are not tools, and no tool takes a root, directory, backend,
+  actor or escape-hatch argument: the layout, the actor and the default
+  ranker are fixed when the host launches the server, the proposals
+  directory must lie inside the root (a launch error otherwise, so `promote`
+  never needs `allow_out_of_repo`), and client-advertised MCP roots are
+  ignored. Each tool's input schema sets `additionalProperties: false`, and
+  a call naming any other argument, a forbidden one included, is refused
+  with exit 4 before the tool runs.
   `--disable-tool` only removes tools (`--disable-tool promote`
   is propose-only mode). The actor is the launch `--by` or
   `WIKI_STUDIO_ACTOR`, so an agent cannot record a person's name as proposer

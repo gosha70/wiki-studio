@@ -8,8 +8,13 @@ plus the retry property: a promote interrupted after its commit resolves from
 its receipt, and an export or import run twice creates no duplicate pages,
 records or memories.
 
-These run only in the ``memkernel-loop`` clean-install job, never skipped or
-marked as expected failures there. That job is blocking since the memkernel
+Also the withdrawal case (wiki-studio-memkernel-gate-150 FR-002): a page
+deprecated through the gate withdraws its memory on the next governed import.
+
+These run only in the ``memkernel-loop`` clean-install job, once per pinned
+memkernel release (0.6.0 and 0.9.0), never skipped or marked as expected
+failures there, except the withdrawal case on memkernel older than 0.7.0,
+which has no withdrawal (FR-003). That job is blocking since the memkernel
 0.6.0 pin (memkernel #48's counterpart: snapshot removal and an importer that
 reads ``review_state``); locally the suite is skipped when memkernel is not
 installed. memkernel's ``MemoryService`` is the real one, never mocked.
@@ -18,8 +23,10 @@ installed. memkernel's ``MemoryService`` is the real one, never mocked.
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import unittest
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -28,6 +35,34 @@ from tests.integration.test_memkernel_clean_install import CONVENTION, DECISION,
 
 WRONG = "Deploys happen on Fridays after 17:00."
 RIGHT = "Deploys happen on Tuesdays before noon; never on Fridays."
+
+WITHDRAWAL_SINCE = (0, 7, 0)
+_RELEASE_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
+
+
+def memkernel_has_withdrawal(version: str) -> bool:
+    """True when ``version`` is memkernel 0.7.0 or newer, comparing release numbers as integers (FR-003)."""
+    match = _RELEASE_RE.match(version)
+    if match is None:
+        return False
+    release = tuple(int(part or 0) for part in match.groups())
+    return release >= WITHDRAWAL_SINCE
+
+
+def _installed_memkernel() -> str:
+    try:
+        return metadata.version("memkernel")
+    except metadata.PackageNotFoundError:
+        return ""
+
+
+MEMKERNEL_VERSION = _installed_memkernel()
+HAS_WITHDRAWAL = HAS_MEMKERNEL and memkernel_has_withdrawal(MEMKERNEL_VERSION)
+WITHDRAWAL_SKIP_REASON = (
+    SKIP_REASON
+    if not HAS_MEMKERNEL
+    else f"memkernel {MEMKERNEL_VERSION} has no withdrawal; this case needs memkernel 0.7.0 or newer"
+)
 
 
 @unittest.skipUnless(HAS_MEMKERNEL, SKIP_REASON)
@@ -213,6 +248,64 @@ class TestRetryProperty(ReleaseBLoopCase):
         self.assertEqual(self.records(), records)
         self.assertEqual(sorted(m.source for m in self.wiki_memories()), memories)
         self.assertEqual(memories, sorted(written))
+
+
+@unittest.skipUnless(HAS_WITHDRAWAL, WITHDRAWAL_SKIP_REASON)
+class TestWithdrawal(ReleaseBLoopCase):
+    """FR-002: an approved page deprecated through the gate withdraws its memory on the next governed import."""
+
+    def test_a_deprecated_page_withdraws_its_memory_and_keeps_its_record(self) -> None:
+        from wiki_studio import api
+        from wiki_studio.proposal import PageEdit
+
+        source = self.retain(RIGHT, "CONVENTION")
+        (rel,) = self.export().written
+        self.make_stable(rel)
+        api.approve([rel], self.paths, by="curator")
+        self.assertIn(rel, self.import_pages().imported)
+        (page_memory,) = self.wiki_memories()
+        self.assertNotEqual(page_memory.ref_id, source, "the page's memory is not the retained source")
+
+        page = api.read_page(rel, self.paths)
+        deprecated = page.text.replace("status: stable", "status: deprecated", 1)
+        edit = PageEdit(rel, "update", deprecated, "obsolete", page.sha256)
+        api.promote(api.propose([edit], self.paths, name="deprecate"), self.paths, by="curator")
+        api.approve([rel], self.paths, by="curator")
+        report = self.import_pages()
+
+        # Checked by the page memory's ref_id, never by content: the retained source says the same and stays live.
+        self.assertEqual(report.withdrawn, [{"path": rel, "ref_id": page_memory.ref_id, "reason": "deprecated"}])
+        live = [m.ref_id for m in self.service.list_memories()]
+        self.assertNotIn(page_memory.ref_id, live, "the withdrawn memory is not a current answer")
+        self.assertIn(source, live, "withdrawal takes out the page's memory only")
+        recalled = [r.ref_id for r in self.service.recall(RIGHT, touch=False)]
+        self.assertNotIn(page_memory.ref_id, recalled)
+        self.assertIn(source, recalled, "recall itself still works")
+        kept = self.service.get(page_memory.ref_id, touch=False)
+        assert kept is not None, "its provenance stays readable"
+        self.assertEqual(kept.withdrawn_reason, "deprecated")
+        self.assertEqual(kept.content, page_memory.content)
+
+
+class TestWithdrawalVersionGate(unittest.TestCase):
+    """FR-003: the gate compares release numbers as integers; runs in the default suite, without memkernel."""
+
+    def test_releases_before_0_7_have_no_withdrawal(self) -> None:
+        for version in ("0.5.0", "0.6.0", "0.6.9", "", "unknown"):
+            with self.subTest(version=version):
+                self.assertFalse(memkernel_has_withdrawal(version))
+
+    def test_releases_from_0_7_have_withdrawal(self) -> None:
+        # 0.10.0 would sort before 0.7.0 as a string.
+        for version in ("0.7.0", "0.9.0", "0.10.0", "1.0.0", "0.7"):
+            with self.subTest(version=version):
+                self.assertTrue(memkernel_has_withdrawal(version))
+
+    def test_the_gate_applies_to_the_withdrawal_case_alone(self) -> None:
+        self.assertIs(bool(getattr(TestWithdrawal, "__unittest_skip__", False)), not HAS_WITHDRAWAL)
+        for case in (TestReleaseBLoop, TestRetryProperty):
+            with self.subTest(case=case.__name__):
+                self.assertIs(bool(getattr(case, "__unittest_skip__", False)), not HAS_MEMKERNEL)
 
 
 if __name__ == "__main__":

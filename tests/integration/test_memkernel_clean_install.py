@@ -59,10 +59,16 @@ def _service(root: Path) -> MemoryService:
     from memkernel.config import MemKernelSettings
     from memkernel.factory import build_service
 
+    extra: dict[str, str] = {}
+    if "state_dir" in MemKernelSettings.model_fields:
+        # memkernel 0.7+ keeps its wiki sync ledger under state_dir, relative to the working directory by
+        # default; inside the test root it never leaves .memkernel/ behind (wiki-studio-memkernel-gate-150 FR-004).
+        extra["state_dir"] = str(root / ".memkernel" / "state")
     settings = MemKernelSettings(
         project_id=f"wiki-studio-compat-{uuid.uuid4().hex[:8]}",
         project_root=str(root),
         chroma_persist_path=str(root / ".memkernel" / "chroma"),
+        **extra,
     )
     return build_service(
         settings, embedding=_HashEmbedding(), chroma_client=chromadb.EphemeralClient(), rebuild_sparse_index=False

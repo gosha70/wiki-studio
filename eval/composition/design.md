@@ -6,6 +6,10 @@ shows. It preregisters, runs and budgets nothing, and it is not evidence for
 or against any arm. Written 2026-11-03 for wiki-studio 0.8.1. Updated
 2026-11-04, after it was filed as memkernel #90: §4's adoption row names the
 recorded run, committed since; nothing else changed.
+Updated 2026-12-09: issue 75's close condition counts an unapproved draft
+that landed through the gate apart, not as a breach;
+`eval/composition/gate-check-mapping.md` maps §3.4 against memkernel's check
+clause by clause; wiki-studio's `api.gate_check` computes §3.4 as amended.
 
 The comparison it works toward is the one in
 [`docs/roadmap.md`](../../docs/roadmap.md#evidence): agent, model, task set

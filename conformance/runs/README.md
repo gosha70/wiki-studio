@@ -12,7 +12,7 @@ suite does, and the checker labels each case with what proves it:
 
 | Label | Cases | What the run shows |
 |---|---|---|
-| `proved` | 2, 3, 4, 8 | From the trace's evidence lines: `tools/list` named exactly the eight tools; every `find` stayed within five pages and its `max_pages`, named a ranker and gave every page a sha256; `read_page` returned a sha256 and one `read_page` was refused with exit 7 (the scenario's traversal step); a `promote` was refused by the name rule (`ValueError`, exit 1, the scenario's `../x` step), so nothing was applied. Not shown: the argument schemas, index linkage, the byte budget, that the sha256 is the file's, that the refused promote read nothing. |
+| `proved` | 2, 3, 4, 8 | From the trace's evidence lines: `tools/list` named exactly the suite's tools; every `find` stayed within five pages and its `max_pages`, named a ranker and gave every page a sha256; `read_page` returned a sha256 and one `read_page` was refused with exit 7 (the scenario's traversal step); a `promote` was refused by the name rule (`ValueError`, exit 1, the scenario's `../x` step), so nothing was applied. Not shown: the argument schemas, index linkage, the byte budget, that the sha256 is the file's, that the refused promote read nothing. |
 | `proved-by-end-state` | 5, 6, 7, 9 | The trace's counts plus the end state: the update carried `base_sha256` and the proposal is archived (5); the promote applied paths, was not a dry run, and its receipt is `committed` with `entry_point: mcp`, the update landed from the fixture's revision with no unguarded path (6); after it, a propose whose update carried `base_sha256` was refused at promote with exit 9 (the scenario's stale-update step), the page in the end state is still what the first promote wrote and every receipt is committed (7); `review_state` after the promote reports no approved page, the promote approved none and no approval record exists (9). Not shown: that the wiki stayed unchanged between propose and promote, that the refused update named the same page. |
 | `not-provable-from-host-run (protocol suite)` | 7, 8 when absent | Case 7 when the trace has no `promote` refused with exit 9, case 8 when it has none refused by the name rule: the host did not reach steps 8-10. Counted as skipped, never as passed. |
 
@@ -26,6 +26,18 @@ cannot show. It is not a substitute for a recorded host run, and a host run
 is not a substitute for it. A failed attempt is recorded too, with its
 verdict; it is never hidden or overwritten. A second attempt is a new
 directory.
+
+**Runs recorded before the ninth tool.** A recorded run is checked with the
+suite at its own `wiki_studio_commit`. Both runs under `conformance/runs/`
+(wiki-studio 0.8.0, eight tools) stay as recorded, with the verdict recorded
+then. The 2026-10-28 run already fails case 2 at commit `5adb747`, before the
+ninth tool, `similar`: its manifest's `protocol_version` is null, which the
+checker's missing-key check (`HOST_MANIFEST_KEYS` in
+`conformance/mcp/run.py`) counts as missing, and that check runs before the
+tool names. The 2026-10-29 run passed, and fails case 2 at later commits only
+because the tool set is now nine, by design. A host that wants the old
+surface launches with `--disable-tool similar`. The nine-tool build has no
+host run until the owner records one, which happens outside CI.
 
 ## The run directory
 

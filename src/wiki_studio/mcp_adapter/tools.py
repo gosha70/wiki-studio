@@ -1,6 +1,6 @@
 # Copyright (c) 2026 EGOGE
 # SPDX-License-Identifier: Apache-2.0
-"""The eight MCP tools (FR-035..FR-040): each one call into :mod:`wiki_studio.api`, each result a JSON object.
+"""The nine MCP tools (FR-035..FR-040): each one call into :mod:`wiki_studio.api`, each result a JSON object.
 
 Standard library only: :mod:`.server` registers these methods with the SDK
 and turns their results and errors into tool results. The layout, the actor
@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import datetime
 import importlib.metadata
+import inspect
+import json
 import secrets
 import threading
 import warnings
@@ -21,7 +23,8 @@ from typing import TYPE_CHECKING, Any
 from .. import __version__, api
 from ..contract import POLICY_AUTO_APPROVE_ON_PROMOTE
 from ..discovery import DEFAULT_MAX_CONTEXT_BYTES, MIN_FIND_PAGES, RANKER_SOURCE_FLAG, resolve_ranker
-from ..errors import DriftWarning, IngestError
+from ..errors import ContractViolationError, DriftWarning, IngestError
+from ..ingestor_multi import SIMILAR_PAGES_ERROR_KEY, SIMILAR_PAGES_KEY
 from ..promoter import PROMOTE_ENTRY_POINT_MCP
 from ..querier import DEFAULT_MAX_QUERY_PAGES
 from .config import (
@@ -33,10 +36,11 @@ from .config import (
     TOOL_PROPOSE,
     TOOL_READ_PAGE,
     TOOL_REVIEW_STATE,
+    TOOL_SIMILAR,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from pathlib import Path
 
     from .config import LaunchConfig
@@ -76,6 +80,27 @@ def error_payload(exc: BaseException) -> dict[str, Any]:
     return {"error": INTERNAL_ERROR, "exit_code": VALUE_ERROR_EXIT_CODE, "message": type(exc).__name__}
 
 
+def argument_names(method: Callable[..., Any]) -> frozenset[str]:
+    """The arguments a tool takes: its bound method's parameters, from which the SDK builds the listed input schema.
+
+    ``method`` is a bound method, as :meth:`WikiTools.registry` gives it, so
+    ``self`` is not among the parameters.
+    """
+    return frozenset(inspect.signature(method).parameters)
+
+
+def check_arguments(name: str, arguments: Mapping[str, Any], allowed: frozenset[str]) -> None:
+    """Refuse a call that names an argument the tool does not take: exit 4, naming each unknown argument.
+
+    The tool's listed input schema sets ``additionalProperties: false``; this
+    is the same rule, applied before the tool runs.
+    """
+    unknown = sorted(set(arguments) - allowed)
+    if unknown:
+        takes = ", ".join(sorted(allowed)) if allowed else "no arguments"
+        raise ContractViolationError(f"{name}: unknown argument(s) {', '.join(unknown)}; {name} takes {takes}")
+
+
 def default_proposal_name() -> str:
     """``mcp-<UTC yyyymmddThhmmssZ>-<8 hex>``."""
     stamp = datetime.datetime.now(datetime.UTC).strftime(PROPOSAL_NAME_TIME_FORMAT)
@@ -112,6 +137,26 @@ def _page_edit(index: int, edit: object, rationale: str) -> api.PageEdit:
     )
 
 
+def _similar_pages(proposal_dir: Path) -> list[dict[str, Any]]:
+    """Each create's similar pages from ``<proposal_dir>/plan.json``, in edit order (FR-024).
+
+    ``{"path", "pages"}`` or ``{"path", "error"}`` per create that carries
+    either key; none when the switch is off, so the list is then empty. A hint,
+    never a failure: an unreadable ``plan.json`` gives an empty list.
+    """
+    try:
+        plan = json.loads((proposal_dir / "plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    similar: list[dict[str, Any]] = []
+    for edit in plan.get("edits", []):
+        if SIMILAR_PAGES_ERROR_KEY in edit:
+            similar.append({"path": edit["path"], "error": edit[SIMILAR_PAGES_ERROR_KEY]})
+        elif SIMILAR_PAGES_KEY in edit:
+            similar.append({"path": edit["path"], "pages": edit[SIMILAR_PAGES_KEY]})
+    return similar
+
+
 class WikiTools:
     """The tool implementations over one launch configuration.
 
@@ -134,6 +179,7 @@ class WikiTools:
             TOOL_INFO: self.info,
             TOOL_FINDINGS: self.findings,
             TOOL_REVIEW_STATE: self.review_state,
+            TOOL_SIMILAR: self.similar,
         }
         return {name: every[name] for name in self.config.tools}
 
@@ -174,7 +220,12 @@ class WikiTools:
         sha256. Every create gets a page_id. `name` defaults to
         mcp-<utc>-<hex>. `proposal_dir` is always root-relative (the
         proposals directory lies inside the root, checked at launch). Promote
-        it with the promote tool, or leave it for a person.
+        it with the promote tool, or leave it for a person. `similar_pages`
+        is a hint, never a check: one {path, pages} per create, pages the
+        existing pages of its type most like it ({path, title}, best first,
+        at most 5), or {path, error} when they could not be ranked; empty
+        when WIKI_STUDIO_SIMILAR_PAGES=off, there is no create, or the
+        written plan.json cannot be read.
         """
         if not isinstance(edits, list):
             raise ValueError("edits must be a list of objects")
@@ -198,7 +249,12 @@ class WikiTools:
                 drift.append(str(warning.message))
             else:
                 warnings.showwarning(warning.message, warning.category, warning.filename, warning.lineno)
-        return {"name": chosen, "proposal_dir": self._relative(written), "warnings": drift}
+        return {
+            "name": chosen,
+            "proposal_dir": self._relative(written),
+            "warnings": drift,
+            "similar_pages": _similar_pages(written),
+        }
 
     def promote(self, name: str, dry_run: bool = False) -> dict[str, Any]:
         """Apply the proposal `name` (one path component under the proposals directory) to the wiki.
@@ -300,3 +356,13 @@ class WikiTools:
                 for s in states
             ]
         }
+
+    def similar(self, path: str) -> dict[str, Any]:
+        """List the pages most like one wiki page (a wiki-relative path): a hint on request, never a check.
+
+        At most 5 index-linked, non-superseded pages of the page's own page
+        type, best first, ranked as propose's similar_pages. Read-only, and no
+        model is called. When the list could not be computed, `error` says why
+        and `pages` is empty.
+        """
+        return api.similar(path, self.config.paths).as_dict()

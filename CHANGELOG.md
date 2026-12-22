@@ -6,12 +6,18 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.11.0] — 2026-11-23
+## [0.11.0] — 2026-12-23
 
 A feature release: `findings` checks a page's cited sources against git,
 read-only and offline, and reports a source that is not at its cited revision
 or that changed where the page points, with a `revision_check` object saying
 when the check could not run.
+
+It also carries everything merged since: the similar-pages hint at `propose` and
+the lookup on request (`api.similar`, `wiki-studio similar`, a ninth MCP tool),
+the gate-record check (`api.gate_check`), guidance pages from accepted harness
+edits (`api.propose_guidance`, `propose --harness-edit`), and an MCP adapter
+that refuses unknown tool arguments. Read "Upgrade notes" before upgrading.
 
 ### Added
 
@@ -51,6 +57,59 @@ when the check could not run.
   flagged page's review state, its approvals and what `find` selects do not
   change, and `lint --health --strict` does not report it. Superseded pages,
   sources with `source-not-at-revision` and paths missing at HEAD get none.
+- Similar pages at propose (issue 121): each `create` in a proposal's
+  `plan.json` lists up to 5 existing pages of its page type, ranked by the
+  `fts5` ranker `find` uses with the new page's title and body as the query,
+  as `edits[].similar_pages` (or `edits[].similar_pages_error` saying why the
+  list was not computed). `propose` prints them to stderr as `similar:`
+  lines after the `fact-check:` lines, and the MCP `propose` tool returns
+  them as `similar_pages`. It is advisory: it never blocks, never changes an
+  exit code and calls no model, and `promote` ignores both keys.
+  `WIKI_STUDIO_SIMILAR_PAGES=off` turns it off. Measured on development data
+  in `eval/similar/` ([report](https://github.com/gosha70/wiki-studio/blob/main/eval/similar/report.md)), the partner page was in the top 5 in 11
+  of 13 tries and in 1 of the 3 `supersedes` tries; a ruling that only moves
+  where something lives shares few words with the page it replaces and is
+  likely missed.
+- The gate-record check, `api.gate_check(paths, *, baseline_dir=None,
+  receipt_dirs=None)` (issue 75): every landed content page of a wiki is
+  checked against its committed receipt, its audit archive and an approved
+  review state at its live sha256 (design §3.4 of
+  `eval/composition/design.md`). An unapproved draft that landed through the
+  gate is counted apart as an unreviewed draft, not as a breach; breaches are
+  reported by kind (`no_receipt`, `no_archive`, `no_approval`, `deleted`),
+  and `as_dict()` is a JSON object with `gate_check_version: 1`. It is
+  read-only, model-free and takes no lock. It is a library function, not a
+  CLI verb, findings kind or MCP tool. See
+  [Gate check](https://github.com/gosha70/wiki-studio/blob/main/docs/knowledge-contract.md#gate-check)
+  in the contract page.
+- Guidance pages from accepted harness edits, `api.propose_guidance(record,
+  paths, *, by=None)` (issue 154): an accepted edit to a skill or a tool's
+  guidance, given as wiki-studio's accepted-edit record version 1, becomes a
+  proposal for a `workflows/<slug>.md` page (a create with its index and log
+  lines, or an update guarded by the live page's sha256) that cites the
+  harness file, the task and the evidence. Lint runs in a private staging
+  directory before the proposal exists. It never promotes or approves and
+  calls no model; a human reviews the proposal and runs `promote`. The
+  record format is wiki-studio's until the harness epic's patch schema
+  exists. On the command line, `wiki-studio propose --harness-edit FILE`
+  makes the same call (`--promote`, `--name` and `--rationale` are refused
+  with it, exit 4); `info` advertises `formats.harness_edit: 1` and the
+  `harness-guidance` capability. See
+  [Harness guidance pages](https://github.com/gosha70/wiki-studio/blob/main/docs/harness-guidance.md).
+- Similar pages on request (issue 121), `api.similar(page, paths)`: for one
+  existing page, up to 5 index-linked, non-superseded pages of its page type
+  most like it, ranked exactly as the propose hint ranks them, the page
+  itself left out. It is read-only and model-free, takes no lock and writes
+  only the search cache, as `find` does. `WIKI_STUDIO_SIMILAR_PAGES` does not
+  apply to it. It is a hint on request, not an alert.
+  `wiki-studio similar <page> [--json]` makes the same call, and
+  `python3 -m wiki_studio similar ...` is now the verb, not a legacy ingest
+  of a file named `similar`. The MCP adapter serves a ninth tool, `similar`
+  (ADR-0003 amended); `--disable-tool similar` restores the eight-tool
+  surface; the 2026-10-29 host run, recorded with eight tools, fails case 2
+  of `check-host-run` at later commits (the 2026-10-28 run already failed
+  case 2 for another reason). See
+  [Similar pages on request](https://github.com/gosha70/wiki-studio/blob/main/docs/consumers.md#any-host-similar-pages-on-request).
 
 ### Changed
 
@@ -65,6 +124,43 @@ when the check could not run.
   shallow clone. The pages that said the nightly pass never runs git now say
   it never commits, pushes or checks out, and that its findings step reads
   repositories read-only.
+- `WikiPaths.for_root` reads `WIKI_STUDIO_SIMILAR_PAGES` when no
+  `similar_pages` value is passed, as `WikiPaths.resolve` does, and takes an
+  optional `env` mapping (default `os.environ`). An explicit value wins, and
+  the variable is then not read. A value other than `on` or `off` raises
+  `ValueError` in library calls and exits 1 on the CLI.
+- ADR-0002 registers `memkernel_ref`, `memkernel_sha256` and
+  `memkernel_hash_scheme` as memkernel-owned keys (issue 142), as `corrects`
+  is: wiki-studio keeps each byte for byte through `propose` and `promote`
+  and does not interpret it. Behaviour is unchanged (the keys were already
+  kept), and tests now hold it; `schema.version` stays 2.
+- CI tests the memkernel bridge and the Release B loop against memkernel
+  0.9.0 as well as 0.6.0 (`memkernel-compat` and `memkernel-loop` run once
+  per version), with a new loop case: an approved page deprecated through
+  the gate withdraws its memory on the next governed import, while its
+  record stays readable. The case needs memkernel 0.7.0 or newer and is
+  skipped on 0.6.0. The composition quickstart stays on 0.6.0 until 0.11.0
+  is on PyPI, because its install line pins wiki-studio 0.11.0 (issue 150).
+- The MCP adapter refuses unknown arguments (ADR-0003 amended). Every
+  tool's input schema now sets `additionalProperties: false`, and a call
+  that names an argument the tool does not take, such as `k` on `similar`,
+  is refused before the tool runs with the error result
+  `{"error": "ContractViolationError", "exit_code": 4, "message": ...}`; the
+  message names each unknown argument and the arguments the tool takes.
+  Until now the SDK dropped such an argument and the call ran without it.
+  A tool removed by `--disable-tool` still gets the SDK's unknown-tool
+  error. Case 2 of the conformance suite now checks the closed schemas and
+  the refusal for each tool, so a server that accepts unknown arguments
+  fails it; the two recorded host runs are unaffected, since
+  `check-host-run` leaves the argument schemas to the protocol suite and
+  their traces show no unknown argument.
+
+### Fixed
+
+- Similar pages at propose: a search cache that cannot be used is reported
+  once per `propose` run, not once per new page: one `warning:` line on the
+  CLI, and one `DiscoveryWarning` from `api.propose` and the MCP `propose`
+  tool. The lists, `plan.json` and the exit codes are unchanged.
 
 ### Docs
 
@@ -75,6 +171,24 @@ when the check could not run.
   its `decision` section and points to `docs/patterns.md`, so users and
   ingest prompts see it offline (issue 119). No frontmatter key, page type,
   section, lint rule or schema version changes.
+
+### Upgrade notes
+
+- **MCP hosts that send extra arguments:** a `tools/call` with an argument
+  the tool does not take used to succeed, the argument ignored; it is now
+  an exit-4 error result and the tool does not run. Remedy: send only the
+  arguments in each tool's listed input schema (`docs/mcp-adapter.md`,
+  Tools). The trace's `unknown_arg_keys` counts such arguments, so a
+  `--trace` from an earlier build shows whether a host sent any.
+
+- **Library callers of `WikiPaths.for_root`, memkernel included:**
+  `for_root` read no environment variable in any release so far. It now
+  reads `WIKI_STUDIO_SIMILAR_PAGES`, so a mistyped value (such as `of`) or a
+  value of only spaces raises `ValueError` in every `for_root` call that
+  passes no `similar_pages`: memkernel's lint, info, findings, review-state
+  and export calls included. Remedy: check the variable in the environments
+  that run your library calls, or pass `similar_pages=True`/`False` (or
+  `env=`) to keep the environment out of it.
 
 ### Notes
 
