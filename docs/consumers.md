@@ -11,6 +11,19 @@ layout is byte-identical to the original code-copilot-team layout.
 
 ## code-copilot-team
 
+**Today.** code-copilot-team installs one hash-locked wiki-studio wheel
+(`scripts/wiki-requirements.txt`) into its repository `.venv` with
+`scripts/setup-wiki.sh`. Its `scripts/wiki` launcher runs that interpreter
+only after checking that the installed version is the locked one, and never
+falls through to a `wiki-studio` on `PATH`. The lock is at 0.9.0; the move
+to 0.11.0 is
+[gosha70/code-copilot-team#620](https://github.com/gosha70/code-copilot-team/issues/620).
+
+**The original extraction (wiki-studio 0.5.0).** The rest of this section,
+up to the 0.11.0 paragraph at its end, is the recipe the code was extracted
+with. It is kept as history and describes that step, not the repository
+today: `scripts/wiki_ingest/` is gone and the wrappers have since grown.
+
 The repository the code was extracted from keeps its two wrapper
 scripts; each becomes a two-line `exec`.
 
@@ -33,7 +46,7 @@ developers, once):
 
 ```yaml
       - name: Install the wiki maintainer
-        run: pip install "wiki-studio==0.11.0"
+        run: pip install "wiki-studio==0.5.0"
 ```
 
 `tests/test-wiki-ingest.sh` passes unchanged: the verbs, flags and exit

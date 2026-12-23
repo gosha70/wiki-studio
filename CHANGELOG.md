@@ -12,9 +12,10 @@ uses [Semantic Versioning](https://semver.org/).
   configuration its sessions get, the three tools they use, what the driver
   reads from `plan.json`, the promote command a person runs, and what
   0.11.0 adds for that use. The code-copilot-team section names
-  `propose --harness-edit` and its install example pins 0.11.0; the
-  memkernel section names `api.gate_check` and the `receipt_dirs` a bridge
-  needs.
+  `propose --harness-edit`, says how that repository installs wiki-studio
+  today (a hash-locked wheel) and labels the older recipe as the original
+  0.5.0 extraction; the memkernel section names `api.gate_check` and the
+  `receipt_dirs` a bridge needs.
 - `docs/compatibility.md`: the MCP adapter table gains the 0.11.0 rows (the
   `mcp-min` and `mcp-latest` jobs of the run on the tagged commit).
 
