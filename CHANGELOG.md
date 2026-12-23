@@ -8,6 +8,9 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Docs
 
+- `docs/mcp-adapter.md` states that an unknown key inside a `propose` edit
+  is a `ValueError` error result with exit code 1, while an unknown
+  argument of a tool is exit 4 (issue 200). No behaviour changes.
 - `docs/consumers.md` gains a TOHA section (issue 196): the MCP server
   configuration its sessions get, the three tools they use, what the driver
   reads from `plan.json`, the promote command a person runs, and what
