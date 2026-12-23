@@ -36,8 +36,9 @@ checker's missing-key check (`HOST_MANIFEST_KEYS` in
 `conformance/mcp/run.py`) counts as missing, and that check runs before the
 tool names. The 2026-10-29 run passed, and fails case 2 at later commits only
 because the tool set is now nine, by design. A host that wants the old
-surface launches with `--disable-tool similar`. The nine-tool build has no
-host run until the owner records one, which happens outside CI.
+surface launches with `--disable-tool similar`. The nine-tool build's first
+host run is `2026-12-23-claude-code-2.1.355/`: Claude Code 2.1.355 against the
+published wiki-studio 0.11.0 wheel, all of cases 2-9 proved.
 
 ## The run directory
 

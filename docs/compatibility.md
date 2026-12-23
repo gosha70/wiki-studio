@@ -50,12 +50,14 @@ things:
 | 0.8.0 | 2.3.0 | 2026-07-28 | Claude Code 2.1.312, model claude-opus-5-5 | `conformance/runs/2026-10-29-claude-code-2.1.312/` (`check-host-run` passed, cases 2-9 proved; attempt 1 of 2026-10-28 failed case 2 before the trace knew the per-request envelope and is kept as recorded) | tested |
 | 0.11.0 | 2.3.0 (SDK floor, `mcp-min`) | 2025-06-18, 2025-11-25, 2026-07-28 | none: the protocol-level conformance suite in CI | [run 51243097922](https://github.com/gosha70/wiki-studio/actions/runs/51243097922/job/158284048350) on `main` at b69e1e3 (2026-12-23), 96 passed, 1 skipped | tested |
 | 0.11.0 | 2.4.1 (newest `mcp<3` resolved on 2026-12-23, `mcp-latest`) | 2025-06-18, 2025-11-25, 2026-07-28 | none: the protocol-level conformance suite in CI | [run 51243097922](https://github.com/gosha70/wiki-studio/actions/runs/51243097922/job/158284048090) on `main` at b69e1e3 (2026-12-23), 96 passed, 1 skipped | tested |
+| 0.11.0 | 2.4.1 | 2026-07-28 | Claude Code 2.1.355, model claude-opus-5-5 | `conformance/runs/2026-12-23-claude-code-2.1.355/` (`check-host-run` passed, cases 2-9 proved; the first host run of the nine-tool build) | tested |
 
 The CI rows name a green `mcp-min` and `mcp-latest` run on `main`; the
 `mcp-latest` row records the SDK version the job resolved on that day
 (for 0.8.0, the floor itself). The 0.11.0 rows are the run on the commit the
 release was tagged from; the one skipped test is the check that runs only
-when the SDK is not installed. No host run was recorded for 0.11.0. Kiro is documented but is not
+when the SDK is not installed. The 0.11.0 host run used the published wheel
+from PyPI, not a checkout. Kiro is documented but is not
 release-blocking. A combination with no green run or recorded run is not
 listed as tested.
 

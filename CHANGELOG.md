@@ -8,6 +8,10 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Docs
 
+- A recorded MCP host run for 0.11.0 (issue 199):
+  `conformance/runs/2026-12-23-claude-code-2.1.355/`, Claude Code 2.1.355
+  against the published wheel, `check-host-run` passed with cases 2-9
+  proved. `docs/compatibility.md` gains its row. Kiro has no recorded run.
 - `docs/consumers.md` gains a TOHA section (issue 196): the MCP server
   configuration its sessions get, the three tools they use, what the driver
   reads from `plan.json`, the promote command a person runs, and what
