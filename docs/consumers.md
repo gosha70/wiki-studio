@@ -250,8 +250,8 @@ resolved against `--root`.
 
 ## Any host: similar pages on request
 
-`api.similar` is unreleased: it is listed under `[Unreleased]` in the
-[CHANGELOG](../CHANGELOG.md) once it ships. For one page already in the wiki
+`api.similar` ships from 0.11.0 ([CHANGELOG](../CHANGELOG.md)). For one page
+already in the wiki
 it lists the pages most like it, ranked as the `propose` hint ranks them (the
 `similar_pages` of a `create` in `plan.json`). It is a hint on request, never
 a check or an alert: a listed page may have nothing to do with the one asked

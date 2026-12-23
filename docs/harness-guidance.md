@@ -8,10 +8,10 @@ edit into a reviewed `workflow` page of the wiki.
 
 The record is wiki-studio's input. Whatever accepts a harness edit writes
 it; wiki-studio reads it and drafts a proposal from it. The format is
-provisional: it is not part of any release until a real accepted edit has
-used it, and it is not a proposal for the shared patch schema of the harness
-epic, which does not exist yet. When that schema exists, it gets its own
-reader here (see the mapping below).
+provisional: it ships from 0.11.0, but it may still change, in a new record
+version, until a real accepted edit has used it. It is not a proposal for the
+shared patch schema of the harness epic, which does not exist yet. When that
+schema exists, it gets its own reader here (see the mapping below).
 
 A record is one JSON object per file, encoded as UTF-8.
 
