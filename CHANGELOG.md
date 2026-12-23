@@ -6,6 +6,19 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Docs
+
+- `docs/consumers.md` gains a TOHA section (issue 196): the MCP server
+  configuration its sessions get, the three tools they use, what the driver
+  reads from `plan.json`, the promote command a person runs, and what
+  0.11.0 adds for that use. The code-copilot-team section names
+  `propose --harness-edit`, says how that repository installs wiki-studio
+  today (a hash-locked wheel) and labels the older recipe as the original
+  0.5.0 extraction; the memkernel section names `api.gate_check` and the
+  `receipt_dirs` a bridge needs.
+- `docs/compatibility.md`: the MCP adapter table gains the 0.11.0 rows (the
+  `mcp-min` and `mcp-latest` jobs of the run on the tagged commit).
+
 ## [0.11.0] — 2026-12-23
 
 A feature release: `findings` checks a page's cited sources against git,
