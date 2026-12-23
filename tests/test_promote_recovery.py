@@ -306,7 +306,7 @@ class TestArchiveFaults(_LayoutCase):
         self.assertEqual([p.name for p in self.paths.applied_dir.iterdir()], [], "no partial archive, no leftover tmp")
         retry = run_cli("promote", str(prop), cwd=self.root)
         self.assertEqual(retry.returncode, 0, retry.stderr)
-        self.assertIn("applied 5 edit(s)", retry.stdout)
+        self.assertIn("applied 3 edit(s)", retry.stdout)
         self._assert_recovered(prop)
 
     def test_failure_after_each_source_file_deletion(self) -> None:
@@ -423,7 +423,7 @@ class TestCommittedReceipts(_LayoutCase):
         receipt_bytes = (prop / RECEIPT).read_bytes()
         result = run_cli("promote", str(prop), cwd=self.root)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("applied 5 edit(s)", result.stdout)
+        self.assertIn("applied 3 edit(s)", result.stdout)
         archive = self.paths.applied_dir / prop.name
         archived = _tree(archive)
         self.assertEqual(archived.pop(RECEIPT), receipt_bytes, "the committed receipt's exact bytes")
@@ -487,7 +487,7 @@ class TestCommittingReceipts(_LayoutCase):
         self.assertEqual(len(_log_lines(self.wiki)), 1)
         retry = run_cli("promote", str(prop), cwd=self.root)
         self.assertEqual(retry.returncode, 0, retry.stderr)
-        self.assertIn("applied 5 edit(s)", retry.stdout)
+        self.assertIn("applied 3 edit(s)", retry.stdout)
         self.assertEqual(len(_log_lines(self.wiki)), 1, "the append was not replayed")
         archive = self.paths.applied_dir / prop.name
         self.assertEqual(_receipt(archive)["state"], "committed")

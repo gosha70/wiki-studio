@@ -6,6 +6,18 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `wiki-studio promote` (and `propose --promote`) counts only the
+  proposal's edits in its `applied N edit(s)` line, as the dry run's
+  `would apply N edit(s)` line always did (issue 201). The audit-archive
+  files the promote also writes were counted as edits before, so a
+  one-edit proposal read "would apply 1" and then "applied 3". They are now
+  listed after the edits under their own line, `audit archive: N file(s)`.
+  Only the command-line text changes: `PromoteResult.applied_paths`, the
+  receipt and the MCP `promote` result are as before. A script that reads
+  the number in the applied line gets the edit count, not edits plus two.
+
 ### Docs
 
 - `docs/consumers.md` gains a TOHA section (issue 196): the MCP server
