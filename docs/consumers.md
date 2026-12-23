@@ -33,7 +33,7 @@ developers, once):
 
 ```yaml
       - name: Install the wiki maintainer
-        run: pip install "wiki-studio==0.5.0"
+        run: pip install "wiki-studio==0.11.0"
 ```
 
 `tests/test-wiki-ingest.sh` passes unchanged: the verbs, flags and exit
@@ -54,6 +54,16 @@ Once the version is pinned and the workflow is green, delete
 `scripts/wiki_ingest/` from code-copilot-team; `knowledge/wiki/schema/`
 stays there as the project's own copy of the schema (it takes precedence
 over the packaged copy whenever `<wiki-dir>/schema/` exists).
+
+From 0.11.0, a harness loop that accepts an edit to one of its skills or to
+a tool's guidance can record it as a guidance page:
+`api.propose_guidance(record, paths)`, or
+`wiki-studio propose --harness-edit <record.json>` on the command line,
+renders a `workflows/<slug>.md` page from the accepted-edit record and
+writes a proposal. It never promotes or approves and calls no model; a
+person reviews and promotes it. The record format, which is provisional,
+and the review and rollback steps are in
+[`harness-guidance.md`](harness-guidance.md).
 
 ## memkernel
 
@@ -111,6 +121,16 @@ of it, pass the switch explicitly, `WikiPaths.for_root(root, similar_pages=True)
 or pass `env={}` (or your own mapping) instead of `os.environ`. `env={}`
 means the variable is unset, so the list is on; pass `similar_pages=False`
 to turn it off in code.
+
+From 0.11.0, `api.gate_check(paths, *, baseline_dir=None, receipt_dirs=None)`
+checks every content page that landed in a wiki against the gate's own
+records: its receipt, its audit archive and an approved review state. A
+memkernel bridge promotes through its own proposals directory
+(`.memkernel/wiki-proposals/`) and leaves its receipts there, so pass that
+directory in `receipt_dirs`; without it those pages read `no_receipt`. The
+check is read-only, calls no model and takes no lock. Inputs, breach kinds
+and the result format:
+[Gate check](knowledge-contract.md#gate-check).
 
 ### Through the promote gate (memkernel ≥ 0.5, wiki-studio ≥ 0.2)
 
@@ -247,6 +267,73 @@ directories are confined to `--root` (the git toplevel by default);
 `--allow-out-of-repo` lifts that for a deliberate external file. Pages
 inside the wiki may still cite repo-relative `path:` sources; those are
 resolved against `--root`.
+
+## TOHA
+
+TOHA (Task Oriented Harness Automator) is a driver that builds a Jira epic
+one ticket at a time with Kiro CLI sessions. Its source is not public; its
+use of wiki-studio is described in
+[issue 196](https://github.com/gosha70/wiki-studio/issues/196), and this
+section records what it relies on. It was measured with wiki-studio 0.10.0;
+the same calls were replayed against 0.11.0 with the Python MCP client (not
+a Kiro session) and gave the same results, but for the additions listed
+below.
+
+**Sessions only propose.** At the start of a run TOHA copies the team wiki,
+without `.audit/`, into the run's own folder, and gives every session this
+server (install the `mcp` extra as [`mcp-adapter.md`](mcp-adapter.md)
+shows; without it `wiki-studio-mcp` exits 2):
+
+```json
+{
+  "epic-wiki": {
+    "command": "<tools_dir>/wiki/bin/wiki-studio-mcp",
+    "args": ["--root", "<run folder>",
+             "--wiki-dir", "<run folder>/wiki",
+             "--proposals-dir", "<run folder>/wiki-proposals",
+             "--disable-tool", "promote",
+             "--by", "<user>"]
+  }
+}
+```
+
+The host is set to run `find`, `read_page` and `propose` without asking and
+to refuse every other tool. A session finds pages with `find(question)`,
+reads one with `read_page(path)`, and proposes a correction as one
+`propose` call: an `update` edit carrying the whole new page and the
+`sha256` that `read_page` returned as `base_sha256`, or a `create` edit, and
+a `rationale`. The search cache and the lock are written into `--root`, the
+run folder. Before a run, TOHA probes `wiki-studio-mcp --help` (exit 0 when
+the server can start).
+
+**The driver reads the proposals.** After each session TOHA lists the new
+folders under `wiki-proposals/`, skipping names that start with a dot
+(`.applied/` is wiki-studio's own), and reads from each `plan.json` the
+`rationale` and, per edit, `path`, `action`, `preview` and `base_sha256`
+([`patch-set-format.md`](patch-set-format.md)). Two updates of one page
+with the same `base_sha256` cannot both be promoted, and TOHA says so.
+
+**A person promotes.** After the run a person copies a proposal into the
+team wiki's proposals folder and promotes it there, a dry run first:
+
+```bash
+wiki-studio promote --root . --wiki-dir wiki --proposals-dir proposals --by "$USER" --dry-run proposals/<name>
+```
+
+The dry run prints `dry-run: staged snapshot validated; would apply N
+edit(s)`; the real run prints `applied N edit(s) from <name>; archived to
+.../proposals/.applied/<name>`. When the page changed in the team wiki
+after the run, the promote is refused (exit 9) and nothing is written.
+
+**What 0.11.0 changes for this use.** None of the above changes. Three
+things are added:
+
+- A tool call with an argument the tool does not take is refused (exit 4;
+  0.10.0 ignored the argument). The error names the arguments the tool
+  takes.
+- The server lists a ninth tool, `similar`.
+- The `propose` result and each `create` edit in `plan.json` gain a
+  `similar_pages` key (`WIKI_STUDIO_SIMILAR_PAGES=off` turns the hint off).
 
 ## Any host: similar pages on request
 
