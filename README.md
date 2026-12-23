@@ -699,6 +699,18 @@ calls no model, so a human reviews the diff and runs `promote` (and
 record format, the review steps and the rollback procedure are in
 [`docs/harness-guidance.md`](docs/harness-guidance.md).
 
+`api.gate_check(paths, *, baseline_dir=None, receipt_dirs=None)` checks
+that every content page that landed in a wiki went through the gate: each is
+checked against its committed receipt, its audit archive and an approved
+review state at its live sha256. An unapproved draft that landed through
+the gate is counted apart, not as a breach; breaches are reported by kind
+(`no_receipt`, `no_archive`, `no_approval`, `deleted`), and
+`GateCheckResult.as_dict()` is a JSON object with `gate_check_version: 1`.
+It is read-only, calls no model and takes no lock. It is a library function
+only, not a CLI verb, findings kind or MCP tool. The inputs, the receipt
+rules and the result format are in
+[Gate check](docs/knowledge-contract.md#gate-check) in the contract page.
+
 The functions raise the exceptions in `wiki_studio.errors`; each carries the
 exit code the CLI would use. `backend` may be a name, `None` (resolution
 order as above) or any object with `call(prompt) -> dict`.
