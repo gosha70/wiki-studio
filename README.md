@@ -36,6 +36,11 @@ wiki behind memkernel: retain, a gated export, a reviewed correction, a
 governed import and a handoff clone, with executed blocks in the
 `quickstart-memkernel` CI job.
 
+A visual overview and cookbook is in [`docs/cookbook.html`](docs/cookbook.html):
+one self-contained page with the parts and how they talk, one change through
+the gate step by step, the review states, the MCP tools and recipes. GitHub
+shows its source; download or clone it and open it in a browser.
+
 ## Layout
 
 With no flags and no variables `wiki-studio` reproduces the original

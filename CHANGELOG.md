@@ -29,6 +29,17 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Docs
 
+- `docs/cookbook.html`, a visual overview and cookbook in one self-contained
+  page: who does what, the first page, one change through the gate step by
+  step, the review states, the nine MCP tools, the health checks, recipes and
+  a reference. A test compares its tables with the package's tools, findings
+  kinds, page types, exit codes, verbs and backends, and requires each
+  install line it shows to stand in a page whose install lines CI resolves.
+- `docs/roadmap.md` records what shipped after Release C (0.9 to 0.11), the
+  result of memkernel's measured lc-correct run, and the ends still open
+  (issue 198). It states no new direction.
+- `docs/consumers.md`: code-copilot-team's lock is at 0.11.0 since
+  2026-12-23 (it said 0.9.0).
 - A recorded MCP host run for 0.11.0 (issue 199):
   `conformance/runs/2026-12-23-claude-code-2.1.355/`, Claude Code 2.1.355
   against the published wheel, `check-host-run` passed with cases 2-9
