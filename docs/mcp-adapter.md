@@ -401,8 +401,8 @@ gives the run directory's layout and the Claude Code
 runs outside CI. `docs/compatibility.md` lists what has been run.
 
 **Runs recorded before the ninth tool.** A recorded run is checked with the
-suite at its own `wiki_studio_commit`. Both runs under `conformance/runs/`
-(wiki-studio 0.8.0, eight tools) stay as recorded, with the verdict recorded
+suite at its own `wiki_studio_commit`. The two 0.8.0 runs under
+`conformance/runs/` (eight tools) stay as recorded, with the verdict recorded
 then. The 2026-10-28 run already fails case 2 at commit `5adb747`, before the
 ninth tool, `similar`: its manifest's `protocol_version` is null, which the
 checker's missing-key check (`HOST_MANIFEST_KEYS` in
