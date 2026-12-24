@@ -54,7 +54,7 @@ things:
 
 The CI rows name a green `mcp-min` and `mcp-latest` run on `main`; the
 `mcp-latest` row records the SDK version the job resolved on that day
-(for 0.8.0, the floor itself). The 0.11.0 rows are the run on the commit the
+(for 0.8.0, the floor itself). The two 0.11.0 CI rows are the run on the commit the
 release was tagged from; the one skipped test is the check that runs only
 when the SDK is not installed. The 0.11.0 host run used the published wheel
 from PyPI, not a checkout. Kiro is documented but is not
