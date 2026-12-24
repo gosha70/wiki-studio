@@ -237,8 +237,10 @@ class TestCliPromote(_LayoutCase):
         prop = _proposals_dir(self.root)
         result = self.run_cli("promote", str(prop))
         self.assertEqual(result.returncode, 0, result.stderr)
-        # 3 patch-set edits + the 2 audit-archive files staged under .audit/proposals/.
-        self.assertIn("applied 5 edit(s)", result.stdout)
+        # The count is the patch-set's 3 edits; the 2 audit-archive files under .audit/proposals/ are named apart.
+        self.assertIn("applied 3 edit(s)", result.stdout)
+        self.assertIn("audit archive: 2 file(s)", result.stdout)
+        self.assertEqual(result.stdout.count("  + knowledge/wiki/.audit/proposals/"), 2)
         self.assertTrue((self.root / "knowledge" / "wiki" / "incidents" / "cli-fixture.md").is_file())
 
     def test_promote_dry_run_leaves_wiki_unchanged(self) -> None:

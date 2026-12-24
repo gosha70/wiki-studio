@@ -80,6 +80,31 @@ class TestInit(_Workspace):
         self.assertIn("already initialised", second.stdout)
 
 
+class TestPromoteCountsFilesInBothRuns(_Workspace):
+    """Issue 201: the dry run and the real run of one proposal print the same count, of files."""
+
+    def test_two_edits_of_one_file_count_once(self) -> None:
+        api.init(self.paths)
+        second = DECISION.replace("retry-backoff", "retry-cap").replace("Retry backoff", "Retry cap")
+        edits = [
+            api.PageEdit("decisions/retry-backoff.md", "create", DECISION, "New decision."),
+            api.PageEdit("decisions/retry-cap.md", "create", second, "New decision."),
+            api.PageEdit(
+                "index.md", "append-index", "- [Retry backoff](decisions/retry-backoff.md) — backoff.", "Index."
+            ),
+            api.PageEdit("index.md", "append-index", "- [Retry cap](decisions/retry-cap.md) — the cap.", "Index."),
+        ]
+        proposal = api.propose(edits, self.paths, name="two-pages")
+        dry = self.cli("promote", str(proposal), "--dry-run")
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn("would apply 3 edit(s)", dry.stdout)
+        self.assertEqual(dry.stdout.count("  + index.md"), 1)
+        real = self.cli("promote", str(proposal))
+        self.assertEqual(real.returncode, 0, real.stderr)
+        self.assertIn("applied 3 edit(s) from two-pages", real.stdout)
+        self.assertIn("audit archive: 2 file(s)", real.stdout)
+
+
 class TestProposeFromDir(_Workspace):
     def setUp(self) -> None:
         super().setUp()
@@ -97,7 +122,10 @@ class TestProposeFromDir(_Workspace):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("create decisions/retry-backoff.md", result.stdout)
         self.assertIn("append-index index.md", result.stdout)
-        self.assertIn("applied", result.stdout)
+        # Issue 201: the count is the three files of the patch-set, without the two audit-archive files,
+        # and ``propose --promote`` prints the summary line only.
+        self.assertIn("applied 3 edit(s); archived to", result.stdout)
+        self.assertNotIn("audit archive", result.stdout)
         page = (self.paths.wiki_dir / "decisions" / "retry-backoff.md").read_text(encoding="utf-8")
         self.assertEqual(without_page_id(page), DECISION)
         self.assertIn("decisions/retry-backoff.md", (self.paths.wiki_dir / "index.md").read_text(encoding="utf-8"))
