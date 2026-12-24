@@ -28,16 +28,17 @@ verdict; it is never hidden or overwritten. A second attempt is a new
 directory.
 
 **Runs recorded before the ninth tool.** A recorded run is checked with the
-suite at its own `wiki_studio_commit`. Both runs under `conformance/runs/`
-(wiki-studio 0.8.0, eight tools) stay as recorded, with the verdict recorded
+suite at its own `wiki_studio_commit`. The two 0.8.0 runs under
+`conformance/runs/` (eight tools) stay as recorded, with the verdict recorded
 then. The 2026-10-28 run already fails case 2 at commit `5adb747`, before the
 ninth tool, `similar`: its manifest's `protocol_version` is null, which the
 checker's missing-key check (`HOST_MANIFEST_KEYS` in
 `conformance/mcp/run.py`) counts as missing, and that check runs before the
 tool names. The 2026-10-29 run passed, and fails case 2 at later commits only
 because the tool set is now nine, by design. A host that wants the old
-surface launches with `--disable-tool similar`. The nine-tool build has no
-host run until the owner records one, which happens outside CI.
+surface launches with `--disable-tool similar`. The nine-tool build's first
+host run is `2026-12-23-claude-code-2.1.355/`: Claude Code 2.1.355 against the
+published wiki-studio 0.11.0 wheel, all of cases 2-9 proved.
 
 ## The run directory
 
@@ -56,7 +57,7 @@ host run until the owner records one, which happens outside CI.
 |---|---|
 | `claude_code_version` | `claude --version`, the pinned host version (for another host, its version under the same key) |
 | `model` | The model by its full name |
-| `wiki_studio_commit` | `git rev-parse HEAD` of the wiki-studio checkout that was installed |
+| `wiki_studio_commit` | `git rev-parse HEAD` of the wiki-studio checkout that was installed; for a run against a published wheel, the commit of that release's tag (`git rev-parse 'v<version>^{commit}'`) |
 | `wiki_studio_version` | `wiki-studio --version` |
 | `mcp_version` | The installed `mcp` SDK version |
 | `protocol_version` | The protocol version the host negotiated, as the trace records it |

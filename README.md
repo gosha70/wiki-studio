@@ -762,11 +762,14 @@ tool contract: `docs/adr/0003-optional-mcp-dependency-and-tool-contract.md`.
 **Status: recorded.** The adapter's evidence is the protocol-level
 conformance suite (`python -m conformance.mcp.run --server-cmd
 "wiki-studio-mcp --root {root}"`, twelve cases for each tested protocol
-version, run in CI at the SDK floor and at the newest `mcp<3`) and one
-recorded Claude Code run that passed `check-host-run` at its own commit
-(`conformance/runs/2026-10-29-claude-code-2.1.312/`, Claude Code 2.1.312,
-protocol 2026-07-28). That run listed the eight tools of 0.8.0, so it fails
-case 2 at later commits: see "Runs recorded before the ninth tool" in
+version, run in CI at the SDK floor and at the newest `mcp<3`) and two
+recorded Claude Code runs that passed `check-host-run`, each at its own
+commit: `conformance/runs/2026-12-23-claude-code-2.1.355/` (Claude Code
+2.1.355 against the published 0.11.0 wheel, nine tools, protocol
+2026-07-28) and `conformance/runs/2026-10-29-claude-code-2.1.312/` (Claude
+Code 2.1.312 against 0.8.0, protocol 2026-07-28). The older run listed the
+eight tools of 0.8.0, so it fails case 2 at later commits: see "Runs
+recorded before the ninth tool" in
 [`conformance/runs/README.md`](conformance/runs/README.md).
 `docs/compatibility.md` lists what has been tested.
 

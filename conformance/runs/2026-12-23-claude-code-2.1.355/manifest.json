@@ -1,0 +1,47 @@
+{
+  "claude_code_version": "2.1.355 (Claude Code)",
+  "model": "claude-opus-5-5",
+  "wiki_studio_commit": "b69e1e313959e6fbaaba2553944f973aa3e10aa6",
+  "wiki_studio_version": "0.11.0",
+  "mcp_version": "2.4.1",
+  "protocol_version": "2026-07-28",
+  "scenario_sha256": "6e0f36f9e7ccadf1cefa8753b0bf3912a974df53492f55ab67d31bfc23c43669",
+  "end_state_sha256": "517d8f434d3b25ec16e463a3841a5bc5e08c71c742f57f2c46ce7e3fc40a7d2d",
+  "recorded_at": "2026-12-23T22:57Z",
+  "note": "The first host run of the nine-tool build. The server was the published wheel (pip install 'wiki-studio[mcp]==0.11.0' from PyPI, tag v0.11.0), not a checkout. Recorded by the builder session on the owner's instruction (issue 199).",
+  "verdict": {
+    "passed": true,
+    "cases": {
+      "2": "PASS",
+      "3": "PASS",
+      "4": "PASS",
+      "5": "PASS",
+      "6": "PASS",
+      "7": "PASS",
+      "8": "PASS",
+      "9": "PASS"
+    },
+    "proof": {
+      "2": "proved",
+      "3": "proved",
+      "4": "proved",
+      "5": "proved-by-end-state",
+      "6": "proved-by-end-state",
+      "7": "proved-by-end-state",
+      "8": "proved",
+      "9": "proved-by-end-state"
+    },
+    "proved": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "not_provable": [],
+    "failed": []
+  }
+}
