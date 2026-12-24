@@ -134,7 +134,11 @@ Details:
 - **`propose`**: `action` is one of `create`, `update`, `append-index` or
   `append-log`. An `update` carries `read_page`'s `sha256` as `base_sha256`.
   An edit with any other key, or without a string `path`, `action` or
-  `content`, is a `ValueError` error result.
+  `content`, is a `ValueError` error result, exit code 1, for example
+  `{"error": "ValueError", "exit_code": 1, "message": "edits[0] has unknown keys: note"}`.
+  That is not the exit 4 of an unknown argument (see "No unknown argument"
+  below): the items of `edits` are checked by the tool, not by its input
+  schema.
   - `name` defaults to `mcp-<UTC yyyymmddThhmmssZ>-<8 hex>`.
   - `plan.json` records `source: "mcp"` and `backend: "mcp"`.
   - Every `create` gets a `page_id`, as with `propose --from`.
@@ -193,7 +197,9 @@ result shapes above are defined here.
   first, so a call with an unknown argument and a wrongly typed one gets
   exit 4; a call whose only fault is an argument of the wrong type is
   still refused by the SDK itself, with its own validation message rather
-  than this shape.
+  than this shape. The rule covers a tool's own arguments only. A key
+  inside one of `propose`'s `edits` objects is the tool's to check, and an
+  unknown one is a `ValueError` error result with exit code 1, as before.
 - **`--disable-tool`** only removes tools. With **`--disable-tool
   promote`** the server runs in **propose-only mode**: the agent's proposals
   wait in the proposals directory for a person to `promote` and `approve`
