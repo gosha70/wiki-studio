@@ -770,11 +770,13 @@ def _do_promote(args: argparse.Namespace) -> int:
     )
     _print_promote_warnings(result)
     if result.dry_run:
+        # A dry run's list has one entry per edit; the real run's has one per file written. Count files in both.
+        staged = list(dict.fromkeys(result.applied_paths))
         print(
-            f"dry-run: staged snapshot validated; would apply {len(result.applied_paths)} edit(s); wiki tree "
+            f"dry-run: staged snapshot validated; would apply {len(staged)} edit(s); wiki tree "
             "unchanged (point-in-time evidence: a real promote checks again)."
         )
-        for p in result.applied_paths:
+        for p in staged:
             print(f"  + {p}")
         return 0
     if not result.applied_paths:
