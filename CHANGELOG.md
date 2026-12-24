@@ -33,6 +33,9 @@ uses [Semantic Versioning](https://semver.org/).
   `conformance/runs/2026-12-23-claude-code-2.1.355/`, Claude Code 2.1.355
   against the published wheel, `check-host-run` passed with cases 2-9
   proved. `docs/compatibility.md` gains its row. Kiro has no recorded run.
+- `docs/mcp-adapter.md` states that an unknown key inside a `propose` edit
+  is a `ValueError` error result with exit code 1, while an unknown
+  argument of a tool is exit 4 (issue 200). No behaviour changes.
 - `docs/consumers.md` gains a TOHA section (issue 196): the MCP server
   configuration its sessions get, the three tools they use, what the driver
   reads from `plan.json`, the promote command a person runs, and what
