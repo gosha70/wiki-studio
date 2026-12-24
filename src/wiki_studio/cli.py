@@ -51,6 +51,7 @@ from .errors import (
 from .fact_diff import FACT_ERROR_UNREADABLE
 from .ingestor_multi import SIMILAR_PAGES_ERROR_KEY, SIMILAR_PAGES_KEY
 from .paths import (
+    AUDIT_DIR_NAME,
     DEFAULT_LOCK_TIMEOUT,
     DEFAULT_PROPOSALS_DIR,
     DEFAULT_WIKI_DIR,
@@ -722,6 +723,23 @@ def _do_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def _split_applied(result: api.PromoteResult) -> tuple[list[str], list[str]]:
+    """The written paths as (the patch-set's pages, this proposal's audit-archive files), each in written order."""
+    audit_prefix = f"{AUDIT_DIR_NAME}/"
+    pages = [p for p in result.applied_paths if not p.startswith(audit_prefix)]
+    audit = [p for p in result.applied_paths if p.startswith(audit_prefix)]
+    return pages, audit
+
+
+def _print_audit_files(audit: list[str], paths: WikiPaths) -> None:
+    """Name the audit-archive files a promote wrote, apart from the edits it applied."""
+    if not audit:
+        return
+    print(f"audit archive: {len(audit)} file(s)")
+    for p in audit:
+        print(f"  + {paths.wiki_label}/{p}")
+
+
 def _archived_note(result: api.PromoteResult) -> str:
     """Where the proposal directory went, or how to finish when the archive step did not complete."""
     if result.archived_dir:
@@ -752,19 +770,23 @@ def _do_promote(args: argparse.Namespace) -> int:
     )
     _print_promote_warnings(result)
     if result.dry_run:
+        # A dry run's list has one entry per edit; the real run's has one per file written. Count files in both.
+        staged = list(dict.fromkeys(result.applied_paths))
         print(
-            f"dry-run: staged snapshot validated; would apply {len(result.applied_paths)} edit(s); wiki tree "
+            f"dry-run: staged snapshot validated; would apply {len(staged)} edit(s); wiki tree "
             "unchanged (point-in-time evidence: a real promote checks again)."
         )
-        for p in result.applied_paths:
+        for p in staged:
             print(f"  + {p}")
         return 0
     if not result.applied_paths:
         print(f"no-op: {args.proposal_dir.name} already applied (no changes to write).")
         return 0
-    print(f"applied {len(result.applied_paths)} edit(s) from {args.proposal_dir.name}; {_archived_note(result)}")
-    for p in result.applied_paths:
+    pages, audit = _split_applied(result)
+    print(f"applied {len(pages)} edit(s) from {args.proposal_dir.name}; {_archived_note(result)}")
+    for p in pages:
         print(f"  + {paths.wiki_label}/{p}")
+    _print_audit_files(audit, paths)
     _print_approved(result, paths)
     return 0
 
@@ -1151,7 +1173,7 @@ def _do_propose(args: argparse.Namespace) -> int:
     )
     # The drift warning was printed once already, by propose.
     _print_promote_warnings(replace(result, warnings=[w for w in result.warnings if w not in drift]))
-    print(f"applied {len(result.applied_paths)} edit(s); {_archived_note(result)}")
+    print(f"applied {len(_split_applied(result)[0])} edit(s); {_archived_note(result)}")
     _print_approved(result, paths)
     return 0
 

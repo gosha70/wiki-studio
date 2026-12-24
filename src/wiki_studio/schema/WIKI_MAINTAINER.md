@@ -175,7 +175,9 @@ For every new page or update:
     step 10 already applied it with `--promote`. `promote` lints the
     staged tree before it writes and is the only writer into the wiki.
     Its output is a summary line that begins `applied <n> edit(s)`,
-    then one `  + <wiki-label>/<path>` line per written page, then one
+    then one `  + <wiki-label>/<path>` line per written page, then an
+    `audit archive: <n> file(s)` line with one `  + <wiki-label>/<path>`
+    line per audit-archive file, then one
     `  approved <wiki-label>/<path>` line per page the policy approved
     at once (outcome 4); a run with nothing to apply prints `no-op: …`
     instead.

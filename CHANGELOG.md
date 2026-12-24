@@ -6,6 +6,27 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `wiki-studio promote` prints the same count in its dry run and its real
+  run (issue 201): both `would apply N edit(s)` and `applied N edit(s)`
+  now count the files of the patch-set that are written. Before, the real
+  run also counted the audit-archive files the promote writes, and the dry
+  run counted each edit, so two edits of one file (two index lines) counted
+  twice and were listed twice. A one-edit proposal read "would apply 1" and
+  then "applied 3". The audit-archive files are now listed after the pages
+  under their own line, `audit archive: N file(s)`. One difference is left:
+  a dry run counts a file whose edits would change nothing, and the real
+  run does not write or count it.
+- `propose --promote` counts the same way in its `applied N edit(s)` line.
+  It prints that summary line only, as before: no page lines and no audit
+  lines.
+- Only the command-line text changes: `PromoteResult.applied_paths`, the
+  receipt and the MCP `promote` result are as before. A script that reads
+  the number in the applied line gets the file count, not files plus two.
+- The packaged maintainer page (`WIKI_MAINTAINER.md`, step 11) describes
+  the `audit archive` lines.
+
 ### Docs
 
 - `docs/consumers.md` gains a TOHA section (issue 196): the MCP server
