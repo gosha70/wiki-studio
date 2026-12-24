@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 EGOGE -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki Studio: how it works, and a cookbook</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --muted: #5b6577; --line: #d5dae3; --soft: #eef1f6;
+    --you: #444b5a; --agent: #7b3fc4; --cli: #2f5bd3; --mcp: #0a7ea4; --prop: #b26b00; --gate: #c0352b;
+    --wiki: #0f8a6a; --audit: #5a6b2e; --model: #b0306f; --mem: #c26a00; --git: #3d6b8f;
+    --ok: #1f8a3b; --warn: #b26b00; --bad: #c0352b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  header { padding: 20px 28px 0; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  header p { margin: 0 0 14px; color: var(--muted); max-width: 1000px; }
+  nav { display: flex; gap: 4px; padding: 0 28px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  nav button { border: 1px solid transparent; border-bottom: none; background: none; padding: 9px 14px;
+               font: inherit; cursor: pointer; color: var(--muted); border-radius: 8px 8px 0 0; }
+  nav button.on { background: var(--card); border-color: var(--line); color: var(--ink); font-weight: 600;
+                  margin-bottom: -1px; }
+  main { padding: 20px 28px 40px; }
+  section { display: none; }
+  section.on { display: block; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 20px; }
+  @media (max-width: 1300px) { .grid { grid-template-columns: 1fr; } .detail { position: static; min-height: 0; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px;
+          min-width: 0; }
+  .scroll { overflow-x: auto; }
+  .scroll svg { min-width: 700px; }
+  .scroll table { min-width: 460px; }
+  .card h2 { margin: 0 0 8px; font-size: 17px; }
+  .card h3 { margin: 14px 0 6px; font-size: 15px; }
+  .muted { color: var(--muted); }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 5px;
+         border-radius: 4px; overflow-wrap: anywhere; }
+  pre { font: 12.5px/1.45 ui-monospace, Menlo, monospace; background: var(--soft); padding: 10px 12px;
+        border-radius: 6px; overflow-x: auto; white-space: pre-wrap; margin: 8px 0; }
+  ul { margin: 6px 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  a { color: var(--cli); }
+  .detail { position: sticky; top: 12px; min-height: 260px; align-self: start; }
+  .note { border-left: 3px solid var(--warn); padding: 6px 10px; background: #fff8ec; border-radius: 0 6px 6px 0;
+          margin: 10px 0; font-size: 14px; }
+
+  svg text { font-family: inherit; }
+  .node, .st { cursor: pointer; }
+  .node rect, .st rect { stroke-width: 2; fill: #fff; transition: filter .15s; }
+  .node:hover rect, .node.sel rect, .st:hover rect { filter: drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
+  .node.sel rect, .st.sel rect { stroke-width: 3.8; }
+  .node text.t, .st text.t { font-size: 14px; font-weight: 600; }
+  .node text.s, .st text.s { font-size: 11.5px; fill: var(--muted); }
+  .edge { stroke: #9aa4b5; stroke-width: 1.6; fill: none; marker-end: url(#arr); }
+  .edge.hot { stroke: var(--ink); stroke-width: 2.6; }
+  .edge.tr { marker-end: url(#arr2); }
+  .elabel { font-size: 11px; fill: var(--muted); paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .elabel.hot { fill: var(--ink); font-weight: 600; }
+
+  .steps { display: flex; flex-direction: column; gap: 6px; }
+  .step { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px;
+          border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+  .step:hover { border-color: #aab3c3; }
+  .step.sel { border-color: var(--cli); box-shadow: 0 0 0 2px rgba(47,91,211,.2); }
+  .step.done { opacity: .55; }
+  .step.fail { border-color: var(--bad); background: #fff5f4; }
+  .num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px;
+         font-weight: 600; color: #fff; background: var(--cli); }
+  .step .who { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .phase-head { margin: 12px 0 2px; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted);
+                text-transform: uppercase; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .controls button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); background: #fff;
+                     border-radius: 6px; cursor: pointer; }
+  .controls button.primary { background: var(--cli); color: #fff; border-color: var(--cli); }
+  :focus-visible { outline: 3px solid rgba(47,91,211,.55); outline-offset: 2px; }
+  .controls label { display: inline-flex; gap: 5px; align-items: center; font-size: 14px; color: var(--muted);
+                    margin-right: 6px; }
+  .lanes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin: 10px 0; }
+  .lane { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; opacity: .7;
+          transition: opacity .2s, box-shadow .2s; }
+  .lane.on { opacity: 1; box-shadow: 0 0 0 2px currentColor inset; font-weight: 600; background: var(--soft); }
+  .lane .dot { margin-right: 6px; vertical-align: -1px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; border-bottom: 1px solid var(--line); padding: 6px 8px; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  tr.pick { cursor: pointer; }
+  tr.pick:hover td { background: #f3f6fb; }
+  tr.pick.sel td { background: #e8eefc; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wiki Studio: how it works, and a cookbook</h1>
+  <p>Wiki Studio (<code>wiki-studio</code>) keeps a curated Markdown wiki for a project: typed pages with cited
+    sources, an <code>index.md</code> and a <code>log.md</code>. Agents and people propose changes; one gate,
+    <code>promote</code>, is the only thing that writes the wiki; a person approves what landed. Click any box, step
+    or row for details. Keys 1 to 8 open the tabs; the Left and Right arrow keys move through a list or a diagram, and
+    Enter selects the focused item. The sources of truth are
+    <code>README.md</code> and the pages under <code>docs/</code>; this page was last checked against wiki-studio
+    0.11.0 on December 24, 2026.</p>
+</header>
+<nav id="tabs" role="tablist" aria-label="Sections">
+  <button data-tab="overview" role="tab" aria-controls="overview" aria-selected="true" class="on">1. Who does what</button>
+  <button data-tab="first" role="tab" aria-controls="first" aria-selected="false">2. First page</button>
+  <button data-tab="gate" role="tab" aria-controls="gate" aria-selected="false">3. One change through the gate</button>
+  <button data-tab="states" role="tab" aria-controls="states" aria-selected="false">4. Review states</button>
+  <button data-tab="mcp" role="tab" aria-controls="mcp" aria-selected="false">5. Agents over MCP</button>
+  <button data-tab="health" role="tab" aria-controls="health" aria-selected="false">6. Keeping it healthy</button>
+  <button data-tab="recipes" role="tab" aria-controls="recipes" aria-selected="false">7. Recipes</button>
+  <button data-tab="ref" role="tab" aria-controls="ref" aria-selected="false">8. Reference</button>
+</nav>
+<main>
+
+<section id="overview" role="tabpanel" class="on">
+  <div class="grid">
+    <div class="card">
+      <h2>The parts and how they talk</h2>
+      <p class="muted">Everything that changes the wiki passes through a proposal and the promote gate. Reading,
+        searching and checking need no model and take no lock.</p>
+      <div class="scroll"><svg id="ov" viewBox="0 0 870 440" width="100%" role="group"
+        aria-label="The parts of Wiki Studio"></svg></div>
+      <div class="legend" id="ovLegend"></div>
+    </div>
+    <div class="card detail" id="ovDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="first" role="tabpanel">
+  <div class="grid">
+    <div class="card">
+      <h2>From an empty folder to an approved page, with no model</h2>
+      <p class="muted">The path of <code>docs/quickstart.md</code>, whose blocks run in CI. Run it inside a git
+        repository, or pass <code>--root</code>.</p>
+      <div class="steps" id="firstSteps"></div>
+    </div>
+    <div class="card detail" id="firstDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="gate" role="tabpanel">
+  <div class="grid">
+    <div class="card">
+      <h2>One change, step by step</h2>
+      <div class="controls">
+        <button class="primary" id="play">Play</button>
+        <button id="next">Next step</button>
+        <button id="reset">Reset</button>
+        <label><input type="checkbox" id="scStale"> the page changed since it was read</label>
+        <label><input type="checkbox" id="scLint"> the draft breaks a page rule</label>
+        <label><input type="checkbox" id="scLink"> the page is not linked from the index</label>
+        <label><input type="checkbox" id="scAuto"> policy approves on promote</label>
+      </div>
+      <div class="lanes" id="lanes"></div>
+      <div class="steps" id="gateSteps"></div>
+    </div>
+    <div class="card detail" id="gateDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="states" role="tabpanel">
+  <div class="grid">
+    <div class="card">
+      <h2>What "approved" means for a page</h2>
+      <p class="muted">A page's review state is computed from the approval records and the page's live bytes, never
+        from its frontmatter: <code>status: stable</code> alone is <code>unapproved</code>.</p>
+      <div class="scroll"><svg id="sm" viewBox="0 0 860 400" width="100%" role="group" aria-label="Review states"></svg></div>
+      <div class="note">The state is advisory and point-in-time: <code>api.review_state</code> and the MCP
+        <code>review_state</code> tool read without the lock.</div>
+    </div>
+    <div class="card detail" id="smDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="mcp" role="tabpanel">
+  <div class="grid">
+    <div class="card">
+      <h2>The nine tools of <code>wiki-studio-mcp</code></h2>
+      <p class="muted">The optional MCP server (<code>pip install 'wiki-studio[mcp]'</code>) exposes the same loop
+        to an agent host. No tool calls a model. Click a tool.</p>
+      <div class="scroll"><table id="toolTable"><thead><tr><th>Tool</th><th>Does</th><th>Writes</th></tr></thead><tbody></tbody></table></div>
+      <h3>Rules every host meets</h3>
+      <ul>
+        <li>A call with an argument the tool does not take is refused (exit 4), and the error names the arguments
+          the tool takes.</li>
+        <li><code>--disable-tool NAME</code> removes a tool. With <code>promote</code> disabled a session can only
+          propose.</li>
+        <li><code>--by NAME</code> (or <code>WIKI_STUDIO_ACTOR</code>) is the actor every <code>propose</code> and
+          <code>promote</code> is recorded under. The tools take no <code>by</code> of their own.</li>
+        <li>The server reads and writes only inside the layout it was started with.</li>
+      </ul>
+    </div>
+    <div class="card detail" id="toolDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="health" role="tabpanel">
+  <div class="grid">
+    <div class="card">
+      <h2>What tells you the wiki needs attention</h2>
+      <p class="muted">Five checks. None of them changes a page or its review state, and four only read.
+        <code>nightly</code> writes its report, and calls a model only when you pass <code>--backend</code>.</p>
+      <div class="steps" id="healthSteps"></div>
+      <h3>The findings kinds</h3>
+      <div class="scroll"><table id="kindTable"><thead><tr><th>Kind</th><th>Means</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card detail" id="healthDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="recipes" role="tabpanel">
+  <div class="grid">
+    <div class="card">
+      <h2>Recipes</h2>
+      <p class="muted">Each recipe is a short path through the same parts. The linked page has the full text.</p>
+      <div class="steps" id="recipeSteps"></div>
+    </div>
+    <div class="card detail" id="recipeDetail" aria-live="polite"></div>
+  </div>
+</section>
+
+<section id="ref" role="tabpanel">
+  <div class="cols">
+    <div class="card">
+      <h2>Where things live</h2>
+      <div class="scroll"><table id="layoutTable"><thead><tr><th>What</th><th>Default</th><th>Flag or variable</th></tr></thead>
+        <tbody></tbody></table></div>
+      <p class="muted">Flags beat variables, variables beat defaults. The lock and the search cache sit beside the
+        wiki, never inside it; one <code>.gitignore</code> pattern covers both:
+        <code>.&lt;wiki-dir-name&gt;.wiki-studio.*</code></p>
+      <h3>The page types</h3>
+      <div class="scroll"><table id="typeTable"><thead><tr><th>Type</th><th>Path</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>Exit codes</h2>
+      <div class="scroll"><table id="exitTable"><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody></tbody></table></div>
+      <h3>Verbs at a glance</h3>
+      <div class="scroll"><table id="verbTable"><thead><tr><th>Verb</th><th>Does</th><th>Model</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const C = { you: '#444b5a', agent: '#7b3fc4', cli: '#2f5bd3', mcp: '#0a7ea4', prop: '#b26b00', gate: '#c0352b',
+            wiki: '#0f8a6a', audit: '#5a6b2e', model: '#b0306f', mem: '#c26a00', git: '#3d6b8f' };
+const NAMES = { you: 'You', agent: 'Agent host', cli: 'wiki-studio', mcp: 'wiki-studio-mcp', prop: 'Proposal',
+                gate: 'The promote gate', wiki: 'The wiki', audit: 'Audit records', model: 'Model backend',
+                mem: 'memkernel', git: 'Your git repos' };
+const dots = who => who.map(w => `<span class="dot" title="${NAMES[w]}" style="background:${C[w]}"></span>`).join('');
+const pre = t => `<pre>${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`;
+
+const BACKENDS = [
+  ['claude', '<code>claude</code>'], ['codex', '<code>codex</code>'], ['cursor', '<code>cursor-agent</code>'],
+  ['pi', '<code>pi-code</code>'], ['test', 'in-process, deterministic'],
+];
+
+/* ---------- 1. Overview ---------- */
+const ACTORS = {
+  you: { x: 20, y: 30, w: 130, name: 'You', sub: 'curator, approver', c: 'you',
+    d: `<p>The person who reviews a proposal, promotes it and approves the page that landed.</p>
+        <ul><li>Reads the proposal directory: <code>plan.json</code> and the <code>preview/</code> files.</li>
+        <li>Runs <code>wiki-studio promote</code>, after a <code>--dry-run</code> if wanted.</li>
+        <li>Runs <code>wiki-studio approve &lt;page&gt; --by &lt;name&gt;</code> for the live revision.</li></ul>
+        <p class="muted">Attribution, not authentication: <code>--by</code> records a name.</p>` },
+  agent: { x: 20, y: 140, w: 130, name: 'Agent host', sub: 'Claude Code, Kiro', c: 'agent',
+    d: `<p>An agent session that reads the wiki and drafts changes. It reaches the wiki through the MCP server, or
+        through the CLI from a shell.</p>
+        <ul><li>Finds pages with <code>find</code>, reads one with <code>read_page</code>.</li>
+        <li>Proposes a change with <code>propose</code>.</li>
+        <li>Whether it may also <code>promote</code> is the host's choice: <code>--disable-tool promote</code> leaves
+        that to a person.</li></ul>` },
+  cli: { x: 280, y: 16, w: 160, h: 104, name: 'wiki-studio', sub: 'CLI and wiki_studio.api', c: 'cli',
+    d: `<p>One command with verbs, and one library module every verb calls. Standard library only, Python 3.11 to
+        3.13.</p>${pre("pip install wiki-studio\nwiki-studio --help")}
+        <p>The verbs: <code>init</code>, <code>ingest</code>, <code>propose</code>, <code>promote</code>,
+        <code>approve</code>, <code>read</code>, <code>query</code>, <code>find</code>, <code>similar</code>,
+        <code>lint</code>, <code>findings</code>, <code>nightly</code>, <code>audit-flush</code>,
+        <code>info</code>.</p>` },
+  mcp: { x: 280, y: 170, w: 160, name: 'wiki-studio-mcp', sub: 'optional MCP server', c: 'mcp',
+    d: `<p>The same loop as nine MCP tools, over stdio. It is the only place the <code>mcp</code> package is
+        imported, behind the <code>mcp</code> extra.</p>
+        ${pre("pip install 'wiki-studio[mcp]'\nwiki-studio-mcp --root \"$PWD\"")}
+        <p>See tab 5 for the tools and the host configuration.</p>` },
+  model: { x: 20, y: 250, w: 130, name: 'Model backend', sub: 'a copilot CLI, optional', c: 'model',
+    d: `<p>Only three verbs can call a model: <code>ingest</code>, <code>query</code> and <code>nightly</code> with an
+        explicit <code>--backend</code>. Wiki Studio shells out to a CLI on PATH.</p>
+        <table><tr><th>Name</th><th>Binary</th></tr>${BACKENDS.map(b =>
+          `<tr><td><code>${b[0]}</code></td><td>${b[1]}</td></tr>`).join('')}</table>
+        <p class="muted">A backend only drafts a proposal. It never writes the wiki.</p>` },
+  prop: { x: 510, y: 95, w: 160, name: 'Proposals', sub: 'doc_internal/proposals', c: 'prop',
+    d: `<p>One directory per proposed change, outside the wiki:</p>
+        <ul><li><code>plan.json</code>: the rationale, the proposer and the edits (<code>path</code>,
+        <code>action</code>, <code>preview</code>, and <code>base_sha256</code> for an update).</li>
+        <li><code>preview/</code>: each page as it would land.</li></ul>
+        <p>The actions are <code>create</code>, <code>update</code>, <code>append-index</code> and
+        <code>append-log</code>. After a promote the directory moves to <code>.applied/</code> with its
+        <code>receipt.json</code>.</p>` },
+  gate: { x: 510, y: 225, w: 160, name: 'The promote gate', sub: 'the only writer', c: 'gate',
+    d: `<p><code>promote</code> is the only code path that writes into the wiki directory.</p>
+        <ul><li>It takes the wiki lock, so two promotes on one machine do not undo each other.</li>
+        <li>It checks each edit against the live page: a <code>create</code> needs the page absent, an
+        <code>update</code> needs the live sha256 to equal its <code>base_sha256</code>.</li>
+        <li>It lints the staged tree before it writes, and restores every touched file if a write fails.</li></ul>
+        <p class="muted">It is serialised and rolled back on failure. It is not crash-safe across files.</p>` },
+  wiki: { x: 510, y: 355, w: 160, name: 'The wiki', sub: 'knowledge/wiki', c: 'wiki',
+    d: `<p>Plain Markdown in your repository: <code>index.md</code>, <code>log.md</code> and typed pages under
+        <code>decisions/</code>, <code>concepts/</code>, <code>workflows/</code>, <code>incidents/</code>,
+        <code>playbooks/</code>, <code>glossary/</code> and <code>open-questions/</code>.</p>
+        <p>Every page has frontmatter (<code>page_type</code>, <code>slug</code>, <code>title</code>,
+        <code>status</code>, <code>last_reviewed</code>, <code>sources</code>) and is linked from the index.</p>` },
+  audit: { x: 710, y: 355, w: 140, name: 'Audit records', sub: '.audit/ in the wiki', c: 'audit',
+    d: `<p>What the gate and the approver leave behind:</p>
+        <ul><li><code>.audit/proposals/&lt;name&gt;/</code>: the archive of each promoted proposal.</li>
+        <li><code>.audit/approvals/</code>: one immutable record per approval decision.</li>
+        <li><code>.audit/ingest-log.md</code>: the ingest log, flushed to git by <code>audit-flush</code>.</li></ul>
+        <p><code>api.gate_check</code> reads these to check that every landed page went through the gate.</p>` },
+  mem: { x: 710, y: 30, w: 140, name: 'memkernel', sub: 'memory, optional', c: 'mem',
+    d: `<p>memkernel retains and retrieves memory; Wiki Studio curates the durable knowledge it uses. Its exporter
+        writes draft pages in the same schema and lands them through <code>propose</code> and the gate.</p>
+        <p>The page schema is a contract shared with memkernel; changing it needs a decision record in
+        <code>docs/adr/</code>. See <code>docs/quickstart-memkernel.md</code>.</p>` },
+  git: { x: 20, y: 360, w: 130, name: 'Your git repos', sub: 'read-only', c: 'git',
+    d: `<p><code>findings</code> compares each cited <code>path:</code> and <code>sha:</code> with git, in the root's
+        repository and then in the source roots. It is read-only and offline: it never fetches, and shallow or
+        partial clones are skipped.</p>` },
+};
+const EDGES = [
+  ['you', 'cli', 'promote, approve', [0, -36, .42]], ['agent', 'mcp', 'tools', [10, 0, .3]],
+  ['agent', 'cli', 'shell', [-10, -12, .25]], ['cli', 'prop', 'propose', [-20, -10]],
+  ['mcp', 'prop', 'propose', [0, 10]], ['model', 'cli', 'drafts', [0, 12, .26]],
+  ['prop', 'gate', 'promote'], ['gate', 'wiki', 'writes'], ['gate', 'audit', 'archive, receipt'],
+  ['mem', 'prop', 'export'], ['git', 'cli', 'cited sources', [0, 36, .24]], ['wiki', 'cli', 'find, read, lint', [0, 24, .3]],
+];
+let actorSel = 'gate';
+function center(a, side) {
+  const h = a.h || 54;
+  if (side === 'r') return [a.x + a.w, a.y + h / 2];
+  if (side === 'l') return [a.x, a.y + h / 2];
+  if (side === 'b') return [a.x + a.w / 2, a.y + h];
+  return [a.x + a.w / 2, a.y];
+}
+function edgePath(f, t, off) {
+  const A = ACTORS[f], B = ACTORS[t]; const [da, db, tt = .5] = off || [0, 0];
+  if (Math.abs(A.x - B.x) < 40) {
+    const down = B.y > A.y; const p = center(A, down ? 'b' : 't'), q = center(B, down ? 't' : 'b');
+    return [`M${p[0]},${p[1]} L${q[0]},${q[1]}`, (p[0] + q[0]) / 2 + 6, (p[1] + q[1]) / 2 + 4, 'start'];
+  }
+  const right = B.x > A.x; const p = center(A, right ? 'r' : 'l'), q = center(B, right ? 'l' : 'r');
+  p[1] += da; q[1] += db;
+  const mx = (p[0] + q[0]) / 2;
+  const u = 1 - tt, bz = (a, b, c, e) => u * u * u * a + 3 * u * u * tt * b + 3 * u * tt * tt * c + tt * tt * tt * e;
+  const near = Math.abs(q[0] - p[0]) < 60;
+  return [`M${p[0]},${p[1]} C${mx},${p[1]} ${mx},${q[1]} ${q[0]},${q[1]}`,
+          bz(p[0], mx, mx, q[0]) + (near ? (right ? 10 : -10) : 0), bz(p[1], p[1], q[1], q[1]) - 5,
+          near ? (right ? 'start' : 'end') : 'middle'];
+}
+function drawOverview() {
+  let s = `<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+    orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8792a6"/></marker></defs>`;
+  for (const [f, t, l, off] of EDGES) {
+    const hot = f === actorSel || t === actorSel; const [d, lx, ly, anchor] = edgePath(f, t, off);
+    s += `<path class="edge${hot ? ' hot' : ''}" d="${d}"/>
+          <text class="elabel${hot ? ' hot' : ''}" x="${lx}" y="${ly}" text-anchor="${anchor}">${l}</text>`;
+  }
+  for (const k in ACTORS) {
+    const a = ACTORS[k];
+    const h = a.h || 54, my = a.y + h / 2;
+    s += `<g class="node${k === actorSel ? ' sel' : ''}" data-k="${k}" tabindex="0" role="button"
+      aria-pressed="${k === actorSel}" aria-label="${a.name}: ${a.sub}">
+      <rect x="${a.x}" y="${a.y}" width="${a.w}" height="${h}" rx="9" stroke="${C[a.c]}"/>
+      <text class="t" x="${a.x + a.w / 2}" y="${my - 4}" text-anchor="middle" fill="${C[a.c]}">${a.name}</text>
+      <text class="s" x="${a.x + a.w / 2}" y="${my + 14}" text-anchor="middle">${a.sub}</text></g>`;
+  }
+  $('ov').innerHTML = s;
+  $('ov').querySelectorAll('.node').forEach(n => n.onclick = () => selectActor(n.dataset.k, true));
+}
+function selectActor(k, keep) {
+  actorSel = k; drawOverview(); const a = ACTORS[k]; if (keep) reveal($('ov'));
+  const links = EDGES.filter(e => e[0] === k || e[1] === k)
+    .map(e => `<li>${ACTORS[e[0]].name} → ${ACTORS[e[1]].name}: ${e[2]}</li>`).join('');
+  $('ovDetail').innerHTML = `<h2 style="color:${C[a.c]}">${a.name}</h2>${a.d}<h3>Connected to</h3><ul>${links}</ul>`;
+}
+
+/* ---------- generic step list ---------- */
+// After a redraw: put the selected item on screen and give it the focus the replaced element had.
+function reveal(box) {
+  const el = box.querySelector('.sel'); if (!el) return;
+  el.scrollIntoView({ block: 'nearest' }); el.focus({ preventScroll: true });
+}
+function stepList(el, items, detailEl, render) {
+  const box = $(el); let sel = 0;
+  function draw(keep) {
+    box.innerHTML = items.map((it, i) => (it.phase ? `<div class="phase-head">${it.phase}</div>` : '') +
+      `<div class="step${i === sel ? ' sel' : ''}" data-i="${i}" tabindex="0" role="button" aria-pressed="${i === sel}"><div class="num" style="background:${C[it.c] || C.cli}">${it.n || i + 1}</div>
+       <div>${it.t}</div><div class="who">${dots(it.who || [])}</div></div>`).join('');
+    box.querySelectorAll('.step').forEach(s => s.onclick = () => { sel = +s.dataset.i; draw(true); });
+    $(detailEl).innerHTML = render(items[sel]);
+    if (keep) reveal(box);
+  }
+  box._move = d => { sel = Math.max(0, Math.min(items.length - 1, sel + d)); draw(true); };
+  draw();
+}
+const stepDetail = it => `<h2>${it.t}</h2>${it.d}`;
+
+/* ---------- 2. First page ---------- */
+const FIRST = [
+  { t: 'Install', who: ['you'], d: `<p>Python 3.11 to 3.13. The base package has no runtime dependencies; the
+      <code>mcp</code> extra adds the MCP server.</p>${pre("pip install 'wiki-studio[mcp]'\nwiki-studio --version")}` },
+  { t: 'Initialise the wiki', who: ['cli', 'wiki'], d: `${pre('wiki-studio init')}<p>Creates
+      <code>knowledge/wiki/index.md</code>, <code>log.md</code> and the manifest <code>.wiki-studio.json</code>,
+      which makes the wiki managed: approvals can be recorded, and <code>info</code> prints
+      <code>mode managed</code>. It never overwrites a file, so a second run changes
+      nothing.</p>` },
+  { t: 'Write a draft outside the wiki', who: ['you'], d: `<p>A draft directory is laid out like the wiki. Its
+      <code>index.md</code> and <code>log.md</code> hold the lines to append, one per line.</p>
+      ${pre(`mkdir -p drafts/deploy-window/decisions
+cat > drafts/deploy-window/decisions/deploy-window.md <<'EOF'
+---
+page_type: decision
+slug: deploy-window
+title: Deploy window
+status: stable
+last_reviewed: 2026-11-03
+sources:
+  - url: "https://example.com/deploy-window"
+    retrieved: 2026-11-03
+---
+
+# Deploy window
+
+## Decision
+...
+EOF
+printf '%s\\n' '- [Deploy window](decisions/deploy-window.md) — when a release may ship.' > drafts/deploy-window/index.md
+printf '%s\\n' '- 2026-11-03 — recorded the deploy-window decision.' > drafts/deploy-window/log.md`)}
+      <p class="muted">The full page, with its four sections, is in <code>docs/quickstart.md</code>. Without the
+      <code>index.md</code> line the promote is refused (exit 9): a page must be reachable from the index.</p>` },
+  { t: 'Propose and promote', who: ['cli', 'prop', 'gate', 'wiki'], d: `${pre('wiki-studio propose --from drafts/deploy-window --promote --by you')}
+      <p><code>propose --from</code> turns the draft into a proposal directory, with no model.
+      <code>--promote</code> applies it through the gate at once. Without it, the proposal waits for
+      <code>wiki-studio promote &lt;proposal-dir&gt;</code>.</p>` },
+  { t: 'Approve the live revision', who: ['you', 'audit'], d: `<p>The page landed, and its review state is
+      <code>unapproved</code>: landing is not approval.</p>${pre('wiki-studio approve decisions/deploy-window.md --by you')}
+      <p>Writes one immutable record under <code>.audit/approvals/</code> for the page's exact bytes. The state is
+      now <code>approved</code>.</p>` },
+  { t: 'Find and read', who: ['cli', 'wiki'], d: `${pre('wiki-studio find "when may we deploy?"\nwiki-studio read --json decisions/deploy-window.md | tee read.json')}
+      <p><code>find</code> lists the pages a question needs, at most five, without a model.
+      <code>read --json</code> prints the page's <code>content</code> and the <code>sha256</code> of the bytes
+      read. Keep that hash: the next update names it.</p>` },
+  { t: 'Land a guarded update', who: ['you', 'gate'], d: `<p>Put the new page in a draft directory and the hash you
+      read in <code>.base.json</code> beside it:</p>${pre('{"decisions/deploy-window.md": "<sha256 from read --json>"}')}
+      ${pre('wiki-studio propose --from drafts/update --promote --by you')}
+      <p>The update lands only while the live page still has that hash. Run the same command again and it exits 9:
+      the page has changed, so the old draft cannot overwrite it. The approval is now <code>stale</code> until you
+      approve the new revision.</p>` },
+  { t: 'Check the wiki', who: ['cli'], d: `${pre('wiki-studio lint\nwiki-studio findings')}<p><code>lint</code>
+      checks structure: frontmatter, page types, slugs, placement, links and reachability from the index.
+      <code>findings</code> lists what needs a curator's attention. Neither calls a model.</p>` },
+];
+
+/* ---------- 3. The gate ---------- */
+const LANES = [['agent', 'Author'], ['cli', 'wiki-studio'], ['prop', 'Proposal'], ['you', 'Reviewer'],
+               ['gate', 'Gate'], ['wiki', 'Wiki'], ['audit', 'Audit']];
+const GATE = [
+  { id: 'read', t: 'Read the page you will change', who: ['agent', 'cli', 'wiki'],
+    d: `<p><code>read --json</code> (or the MCP <code>read_page</code>) returns the page's content and the sha256 of
+        the bytes read. That hash is the update's base revision.</p>` },
+  { id: 'draft', t: 'Draft the new page', who: ['agent'],
+    d: `<p>The author writes the whole new page. For an update, the draft carries the base hash: in
+        <code>.base.json</code> beside a draft directory, or as <code>base_sha256</code> in an MCP edit.</p>` },
+  { id: 'propose', t: 'Propose', who: ['cli', 'prop'],
+    d: `<p><code>propose</code> validates each edit and writes a proposal directory under the wiki lock:
+        <code>plan.json</code> and <code>preview/</code>. Nothing in the wiki changes.</p>
+        <ul><li>A page that breaks one of its own rules is refused here (exit 4): frontmatter, page type, slug,
+        placement, sources, or a reserved path.</li>
+        <li>Rules about the whole wiki are not checked here: a broken link, or a page the index does not link, is
+        refused later, at the dry run and at the promote (exit 9).</li>
+        <li>For a new page it lists similar pages already in the wiki, as a hint.</li>
+        <li>For an update it warns about facts the new text drops.</li></ul>` },
+  { id: 'lintfail', only: 'lint', fail: true, t: 'Refused at propose: the page breaks a rule (exit 4)', who: ['cli'],
+    d: `<p>The proposal is refused with a contract violation (exit 4) that names the page and the rule. No proposal
+        is written. Fix the draft and propose again.</p>` },
+  { id: 'review', t: 'A person reviews the proposal', who: ['you', 'prop'],
+    d: `<p>Read <code>plan.json</code> for the rationale and the edits, and each file under <code>preview/</code>.
+        To see a diff against the live page:</p>${pre('git diff --no-index knowledge/wiki/<page> <proposal-dir>/preview/<page>')}` },
+  { id: 'dry', t: 'Dry run', who: ['you', 'gate'],
+    d: `${pre('wiki-studio promote <proposal-dir> --dry-run')}<p>Takes the lock, stages the edits, checks them
+        against the live wiki, releases the lock and lints the staged tree. It writes nothing. It is point-in-time
+        evidence: a real promote checks again.</p>` },
+  { id: 'stale', only: 'stale', fail: true, t: 'Refused at the dry run: the page changed (exit 9)', who: ['gate', 'wiki'],
+    d: `<p>The live page is no longer the revision the update was drafted from. The dry run names the page and both
+        hashes and exits 9; a promote without a dry run is refused the same way, and writes nothing. Read the page
+        again and redraft.</p>` },
+  { id: 'linkfail', only: 'link', fail: true, t: 'Refused at the dry run: the staged wiki fails lint (exit 9)', who: ['gate'],
+    d: `<p>The proposal was accepted, because each page is valid on its own. With the edits applied, the wiki as a
+        whole is not: here a new page that <code>index.md</code> does not link. The dry run exits 9, and so does a
+        promote without one. Add the index line to the draft and propose again.</p>` },
+  { id: 'lock', t: 'Promote: take the wiki lock', who: ['gate'],
+    d: `${pre('wiki-studio promote <proposal-dir> --by <name>')}<p>An OS advisory lock beside the wiki serialises
+        wiki-studio writers on one machine. It waits 30 seconds by default (<code>--lock-timeout</code>); on expiry
+        the promote exits 10.</p>` },
+  { id: 'pre', t: 'Check each edit against the live page', who: ['gate', 'wiki'],
+    d: `<p>Still under the lock: a <code>create</code> needs its target absent; an <code>update</code> is applied
+        only while the live page's sha256 equals its <code>base_sha256</code>. An update with no base hash is refused
+        unless <code>--allow-unguarded-updates</code> is passed.</p>` },
+  { id: 'stage', t: 'Lint the staged tree', who: ['gate'],
+    d: `<p>The whole wiki, with the edits applied, is validated page by page and by the structural linter before
+        anything is written. A failure exits 9 and the wiki is unchanged.</p>` },
+  { id: 'commit', t: 'Write the pages', who: ['gate', 'wiki'],
+    d: `<p>Only the paths the proposal names are written. If a write fails, every file the promote touched is
+        restored to its previous bytes (exit 10).</p>` },
+  { id: 'archive', t: 'Receipt and archive', who: ['gate', 'audit', 'prop'],
+    d: `<p>The proposal's archive is written under <code>.audit/proposals/&lt;name&gt;/</code>, a
+        <code>receipt.json</code> records the outcome, and the proposal directory moves to
+        <code>.applied/</code>. Promoting the same directory again finishes an interrupted archive and never applies
+        an edit twice.</p>${pre('applied 1 edit(s) from <name>; archived to .../.applied/<name>.\n  + knowledge/wiki/decisions/deploy-window.md')}` },
+  { id: 'auto', only: 'auto', t: 'Policy approves the page at once', who: ['gate', 'audit'],
+    d: `<p>With <code>auto_approve_on_promote</code> in the wiki's manifest, the promote records an approval for
+        each page it wrote, in a separate step after the commit. The default policy does not do this.</p>` },
+  { id: 'approve', not: 'auto', t: 'A person approves the live revision', who: ['you', 'audit'],
+    d: `${pre('wiki-studio approve <page> --by <name>')}<p>One immutable record per decision under
+        <code>.audit/approvals/</code>. A draft page, a superseded page or a page with a lint violation is refused
+        (exit 9). <code>--revision SHA</code> approves only the revision you reviewed.</p>` },
+  { id: 'after', t: 'Lint the live wiki', who: ['cli', 'wiki'],
+    d: `${pre('wiki-studio lint')}<p>The promote linted the staged tree; this run checks the wiki after the write.
+        Run both.</p>` },
+];
+let gi = -1, timer = null;
+const sc = id => $(id).checked;
+function gatePath() {
+  const out = [];
+  for (const s of GATE) {
+    if (s.only === 'lint' && !sc('scLint')) continue;
+    if (s.only === 'stale' && !sc('scStale')) continue;
+    if (s.only === 'link' && !sc('scLink')) continue;
+    if (s.only === 'auto' && !sc('scAuto')) continue;
+    if (s.not === 'auto' && sc('scAuto')) continue;
+    out.push(s);
+    if (s.fail) break;
+  }
+  return out;
+}
+function renderGate() {
+  const path = gatePath(); const stopped = path.length && path[path.length - 1].fail;
+  $('gateSteps').innerHTML = path.map((s, i) =>
+    `<div class="step${i === gi ? ' sel' : ''}${i < gi ? ' done' : ''}${s.fail ? ' fail' : ''}" data-i="${i}"
+          tabindex="0" role="button" aria-pressed="${i === gi}">
+     <div class="num" style="background:${s.fail ? C.gate : C.cli}">${i + 1}</div><div>${s.t}</div>
+     <div class="who">${dots(s.who)}</div></div>`).join('') +
+    (stopped ? '<div class="note">The change stops here. Nothing was written to the wiki.</div>' : '');
+  $('gateSteps').querySelectorAll('.step').forEach(s => s.onclick = () => showGate(+s.dataset.i));
+  const cur = path[gi]; const on = cur ? cur.who : [];
+  $('lanes').innerHTML = LANES.map(([k, n]) =>
+    `<div class="lane${on.includes(k) ? ' on' : ''}" style="color:${C[k]}"><i class="dot" style="background:${C[k]}"></i>${n}</div>`).join('');
+  $('gateDetail').innerHTML = cur ? `<h2>${cur.t}</h2>${cur.d}` :
+    `<h2>One change through the gate</h2><p>Press <b>Play</b>, or click a step. The boxes above the list light up
+     to show who is active. The checkboxes change the path:</p>
+     <ul><li><b>the page changed since it was read</b>: the update's base hash is stale, and the dry run already
+     refuses it.</li><li><b>the draft breaks a page rule</b>: the proposal is refused before a person sees it.</li>
+     <li><b>the page is not linked from the index</b>: the proposal is accepted, and the dry run refuses it.</li>
+     <li><b>policy approves on promote</b>: the wiki's manifest records the approval without a second
+     command.</li></ul>`;
+}
+function showGate(i, quiet) {
+  gi = i; renderGate(); const el = $('gateSteps').querySelector('.sel'); if (!el) return;
+  el.scrollIntoView({ block: 'nearest' }); if (!quiet) el.focus({ preventScroll: true });
+}
+function stopPlay() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; }
+function nextGate() { const n = gatePath().length; if (gi < n - 1) showGate(gi + 1, true); else stopPlay(); }
+function initGate() {
+  $('play').onclick = () => {
+    if (timer) return stopPlay();
+    if (gi >= gatePath().length - 1) gi = -1;
+    $('play').textContent = 'Pause'; nextGate(); timer = setInterval(nextGate, 1600);
+  };
+  $('next').onclick = () => { stopPlay(); nextGate(); };
+  $('reset').onclick = () => { stopPlay(); gi = -1; renderGate(); };
+  ['scStale', 'scLint', 'scLink', 'scAuto'].forEach(id => $(id).onchange = e => {
+    e.target.blur(); stopPlay(); gi = -1; renderGate();
+  });
+  renderGate();
+}
+
+/* ---------- 4. States ---------- */
+const STATES = {
+  unapproved: { x: 20, y: 40, c: 'prop', n: 'unapproved', sub: 'no verified record, or a draft',
+    d: `<p>No verified approval record exists for the page. Three reasons are reported:</p>
+        <ul><li><code>no_record</code>: nobody approved it yet.</li><li><code>draft</code>: the page's
+        <code>status</code> is <code>draft</code>.</li><li><code>manifest_missing</code>: the wiki has no manifest,
+        so approvals cannot be recorded. Run <code>wiki-studio init</code>.</li></ul>
+        <p>A page that lands through the gate starts here.</p>` },
+  approved: { x: 335, y: 40, c: 'wiki', n: 'approved', sub: 'a record matches the live bytes',
+    d: `<p>A verified record exists for exactly the page's live bytes, and it satisfies the wiki's policy
+        (reason <code>record_matches_live</code>).</p>
+        <p>It is a fact about these bytes. Any later change to the page makes it <code>stale</code>.</p>` },
+  stale: { x: 335, y: 200, c: 'gate', n: 'stale', sub: 'changed after approval',
+    d: `<p>A verified record exists for the page, but not for its live bytes (reason
+        <code>live_bytes_differ</code>). An update landed after the approval.</p>
+        <p>Approve the new revision to return to <code>approved</code>. <code>findings</code> reports this as
+        <code>approval-stale</code>.</p>` },
+  policy: { x: 650, y: 40, c: 'model', n: 'policy-changed', sub: 'the policy was tightened',
+    d: `<p>Records exist for the live bytes, but none satisfies the current policy (reason
+        <code>no_record_satisfies_policy</code>). This happens when <code>approver_required</code> is turned on and
+        the old approval names no approver.</p>
+        <p>Relaxing the policy never reopens an approval. Approve again with <code>--by</code>.</p>` },
+  superseded: { x: 335, y: 330, c: 'audit', n: 'superseded', sub: 'replaced by another page',
+    d: `<p>The page carries <code>superseded_by</code> in its frontmatter, whatever its records say. It cannot be
+        approved.</p><p><code>findings</code> reports <code>superseded-still-indexed</code> when
+        <code>index.md</code> still links it.</p>` },
+};
+const TRANS = [
+  ['unapproved', 'approved', 'approve', 'M210,68 L331,68', 270, 60, 'middle'],
+  ['approved', 'stale', 'an update lands', 'M460,96 L460,196', 468, 150, 'start'],
+  ['stale', 'approved', 'approve the new revision', 'M400,200 L400,100', 392, 150, 'end'],
+  ['approved', 'policy', 'approver now required', 'M525,58 L646,58', 586, 50, 'middle'],
+  ['policy', 'approved', 'approve --by', 'M650,80 L529,80', 588, 96, 'middle'],
+  ['*', 'superseded', 'from any state: superseded_by is set', 'M430,256 L430,326', 440, 296, 'start'],
+];
+let stateSel = 'unapproved';
+function drawStates() {
+  let s = `<defs><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+    orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8792a6"/></marker></defs>`;
+  for (const [f, t, l, d, lx, ly, anchor] of TRANS) {
+    const hot = f === stateSel || t === stateSel || f === '*';
+    s += `<path class="edge tr${hot ? ' hot' : ''}" d="${d}"/><text class="elabel${hot ? ' hot' : ''}" x="${lx}" y="${ly}"
+      text-anchor="${anchor}">${l}</text>`;
+  }
+  for (const k in STATES) {
+    const a = STATES[k];
+    s += `<g class="st${k === stateSel ? ' sel' : ''}" data-k="${k}" tabindex="0" role="button"
+      aria-pressed="${k === stateSel}" aria-label="${a.n}: ${a.sub}"><rect x="${a.x}" y="${a.y}" width="190" height="56"
+      rx="28" stroke="${C[a.c]}"/><text class="t" x="${a.x + 95}" y="${a.y + 24}" text-anchor="middle"
+      fill="${C[a.c]}">${a.n}</text><text class="s" x="${a.x + 95}" y="${a.y + 42}" text-anchor="middle">${a.sub}</text></g>`;
+  }
+  $('sm').innerHTML = s;
+  $('sm').querySelectorAll('.st').forEach(n => n.onclick = () => selectState(n.dataset.k, true));
+}
+function selectState(k, keep) {
+  stateSel = k; drawStates(); const a = STATES[k]; if (keep) reveal($('sm'));
+  const moves = TRANS.filter(t => t[0] === k || (t[0] === '*' && k !== t[1]))
+    .map(t => `<li>to <code>${STATES[t[1]].n}</code>: ${t[0] === '*' ? 'superseded_by is set' : t[2]}</li>`).join('');
+  $('smDetail').innerHTML = `<h2 style="color:${C[a.c]}">${a.n}</h2>${a.d}` +
+    (moves ? `<h3>Leaves this state when</h3><ul>${moves}</ul>` : '') +
+    `<h3>Read it</h3>${pre('python -c "from pathlib import Path; from wiki_studio import api; from wiki_studio.paths import WikiPaths; print([(s.path, s.state, s.reason) for s in api.review_state(WikiPaths.for_root(Path.cwd()))])"')}`;
+}
+
+/* ---------- 5. MCP ---------- */
+const TOOLS = [
+  ['find', 'Lists the pages a question needs, at most five', 'no',
+    `<p>Arguments: <code>question</code>, <code>max_pages</code> (1 to 5), <code>max_bytes</code>,
+     <code>ranker</code>.</p><p>Returns each page's <code>path</code>, <code>title</code>, <code>sha256</code> and
+     size, the ranker used and what was left out. It ranks; it does not answer.</p>`],
+  ['read_page', 'Returns one page and the sha256 of its bytes', 'no',
+    `<p>Argument: <code>path</code>, relative to the wiki.</p><p>Returns <code>{path, sha256, content}</code>. A path
+     outside the wiki is refused (exit 7). Keep the hash: an update names it as <code>base_sha256</code>.</p>`],
+  ['similar', 'Lists the pages most like one page already in the wiki', 'no',
+    `<p>Argument: <code>path</code>.</p><p>A hint on request, never a check: a listed page may have nothing to do
+     with the one asked about. Ranked as the <code>propose</code> hint ranks them.</p>`],
+  ['propose', 'Writes a proposal directory from a list of edits', 'the proposals directory',
+    `<p>Arguments: <code>edits</code>, <code>name</code>, <code>rationale</code>.</p>
+     ${pre('{"edits": [{"path": "decisions/retry-policy.md", "action": "update",\n            "content": "<the whole new page>",\n            "base_sha256": "<the sha256 read_page gave>"}],\n "rationale": "What was wrong, and the file that shows it."}')}
+     <p>Returns <code>{name, proposal_dir, warnings, similar_pages}</code>. The wiki is unchanged.</p>`],
+  ['promote', 'Applies a proposal through the gate', 'the wiki, the audit records',
+    `<p>Arguments: <code>name</code>, <code>dry_run</code>.</p><p>The same gate as the CLI. A stale update is refused
+     with exit 9. Remove this tool with <code>--disable-tool promote</code> when sessions should only propose.</p>`],
+  ['lint', 'Runs the structural linter, with optional health and prose checks', 'no',
+    `<p>Arguments: <code>health</code>, <code>prose</code>, <code>strict</code>.</p><p>Returns the violations, the
+     audit-format errors and <code>passed</code>.</p>`],
+  ['info', 'Reports the package version, formats, capabilities and the manifest', 'no',
+    `<p>No arguments.</p><p>The contract keys of <code>wiki-studio info --json</code>, plus an <code>adapter</code>
+     object. Use it to check what the installed build can do.</p>`],
+  ['findings', 'Lists what needs a curator, without a model', 'no',
+    `<p>Argument: <code>pages</code>, or none for the whole wiki.</p><p>The object of
+     <code>wiki-studio findings --json</code>: counts by kind, each finding, and whether the revision check
+     ran.</p>`],
+  ['review_state', 'Reports each page as approved, stale, policy-changed, unapproved or superseded', 'no',
+    `<p>Argument: <code>pages</code>, or none for every page.</p><p>Advisory and point-in-time. There is no
+     <code>approve</code> tool: approval is a person's step on the command line.</p>`],
+];
+const MCP_CONFIG = `<h3>Claude Code</h3>${pre('claude mcp add --env WIKI_STUDIO_ACTOR=you wiki-studio -- wiki-studio-mcp --root "$PWD"')}
+  <h3>A project's <code>.mcp.json</code>, or Kiro's <code>.kiro/settings/mcp.json</code></h3>
+  ${pre('{\n  "mcpServers": {\n    "wiki-studio": {\n      "command": "wiki-studio-mcp",\n      "args": ["--root", "/path/to/project"],\n      "env": {"WIKI_STUDIO_ACTOR": "you"}\n    }\n  }\n}')}
+  <h3>Propose-only sessions</h3>${pre('wiki-studio-mcp --root "$PWD" --disable-tool promote')}
+  <p class="muted">Details, the trace format and the conformance suite: <code>docs/mcp-adapter.md</code>.</p>`;
+let toolSel = -1;
+function drawTools(keep) {
+  $('toolTable').querySelector('tbody').innerHTML = TOOLS.map((t, i) =>
+    `<tr class="pick${i === toolSel ? ' sel' : ''}" data-i="${i}" tabindex="0" role="button" aria-pressed="${i === toolSel}"><td><code>${t[0]}</code></td><td>${t[1]}</td><td>${t[2]}</td></tr>`).join('');
+  $('toolTable').querySelectorAll('tr.pick').forEach(r => r.onclick = () => { toolSel = +r.dataset.i; drawTools(true); });
+  if (keep) reveal($('toolTable'));
+  $('toolDetail').innerHTML = toolSel < 0 ? `<h2>Connect a host</h2>${MCP_CONFIG}` :
+    `<h2><code>${TOOLS[toolSel][0]}</code></h2>${TOOLS[toolSel][3]}<h3>Connect a host</h3>${MCP_CONFIG}`;
+}
+
+/* ---------- 6. Health ---------- */
+const HEALTH = [
+  { n: 'A', t: '<code>lint</code>: is the structure valid?', who: ['cli', 'wiki'], d: `${pre('wiki-studio lint\nwiki-studio lint --health --strict')}
+      <p>Frontmatter, page type, slug, placement, links and reachability from the index. Structural violations are
+      always fatal (exit 1). <code>--health</code> adds the knowledge-health checks as warnings (exit 0), and
+      <code>--strict</code> makes them fatal too: that pair is the CI gate.</p>` },
+  { n: 'B', t: '<code>findings</code>: what needs a curator?', who: ['cli', 'wiki', 'git'], d: `${pre('wiki-studio findings\nwiki-studio findings --json')}
+      <p>Counts by kind, then each finding. It takes no backend and no lock, and exits 0 on a completed run whatever
+      it finds. One line says whether the revision check ran, for example
+      <code>revision check: off (git not found)</code>.</p>` },
+  { n: 'C', t: '<code>nightly</code>: the unattended pass', who: ['cli', 'prop'], d: `${pre('wiki-studio nightly --report reports/wiki-nightly.md')}
+      <p>Runs lint and the findings and writes one report, outside the wiki. It lists the proposals still pending. It
+      never promotes or approves. Only with an explicit <code>--backend</code> does it draft link-only proposals,
+      which a person reviews like any other.</p>` },
+  { n: 'D', t: '<code>similar</code>: is there already a page like this?', who: ['cli', 'wiki'], d: `${pre('wiki-studio similar decisions/deploy-window.md')}
+      <p>Lists the pages most like one page. <code>propose</code> gives the same hint for a new page. It is a hint,
+      never an alert: a listed page may be unrelated. <code>WIKI_STUDIO_SIMILAR_PAGES=off</code> turns the hint at
+      <code>propose</code> off.</p>` },
+  { n: 'E', t: '<code>api.gate_check</code>: did every page go through the gate?', who: ['audit', 'wiki'], d: `${pre('python -c "from pathlib import Path; from wiki_studio import api; from wiki_studio.paths import WikiPaths; print(api.gate_check(WikiPaths.for_root(Path.cwd())).as_dict())"')}
+      <p>A library function. It checks every landed page against its receipt, its audit archive and an approved
+      review state. Breaches are reported by kind: <code>no_receipt</code>, <code>no_archive</code>,
+      <code>no_approval</code>, <code>deleted</code>. An unapproved draft that landed through the gate is counted
+      apart, not as a breach.</p>` },
+];
+const KINDS = [
+  ['unapproved', 'A page has no approval for its live bytes.'],
+  ['approval-stale', 'A page changed after it was approved.'],
+  ['approval-policy-changed', 'The policy was tightened and the old approval no longer satisfies it.'],
+  ['stale-claim', 'A page cites a <code>path:</code> source that no longer exists.'],
+  ['weak-orphan', 'A page is reachable through one link only, from the index.'],
+  ['missing-cross-link', 'Three or more pages mention a page, and fewer than two of them link it.'],
+  ['avoid-format', 'A glossary page lists its terms to avoid in a form the linter cannot read.'],
+  ['superseded-still-indexed', '<code>index.md</code> still links a superseded page.'],
+  ['no-page-id', 'A page has no <code>page_id</code>.'],
+  ['open-conflict', 'Two pages each mark a conflict with the other.'],
+  ['conflict-one-sided', 'A conflict callout names a page that carries none back.'],
+  ['conflict-dangling', 'A conflict callout names no wiki page.'],
+  ['source-not-at-revision', 'A cited <code>path:</code> is absent at its <code>sha:</code>, or no repository has the commit.'],
+  ['source-revision-changed', 'The cited file changed since its <code>sha:</code> where the page points.'],
+];
+
+/* ---------- 7. Recipes ---------- */
+const RECIPES = [
+  { t: 'An agent that only proposes; a person promotes', who: ['agent', 'mcp', 'prop', 'you'], d: `<p>Give every
+      session a copy of the wiki and a server that cannot promote. Sessions call <code>find</code>,
+      <code>read_page</code> and <code>propose</code>; afterwards a person copies a proposal into the team wiki's
+      proposals folder and promotes it there, a dry run first.</p>
+      ${pre('wiki-studio-mcp --root <run folder> --wiki-dir <run folder>/wiki \\\n  --proposals-dir <run folder>/wiki-proposals --disable-tool promote --by <user>')}
+      ${pre('wiki-studio promote --root . --wiki-dir wiki --proposals-dir proposals --by "$USER" --dry-run proposals/<name>')}
+      <p>If the page changed in the team wiki after the run, the promote is refused (exit 9). The TOHA section of
+      <code>docs/consumers.md</code> describes this pattern in use.</p>` },
+  { t: 'Wiki Studio behind memkernel', who: ['mem', 'prop', 'gate'], d: `<p>memkernel retains memory and exports
+      draft pages; they land through <code>propose</code> and the gate like any other change. A reviewed correction
+      then reaches the next session through a governed import.</p>
+      ${pre("pip install 'memkernel[wiki]==0.6.0' 'wiki-studio==0.11.0'")}
+      <p>The whole loop, with executed blocks: <code>docs/quickstart-memkernel.md</code>. The tested version pairs:
+      <code>docs/compatibility.md</code>.</p>` },
+  { t: 'Pages you compose in code', who: ['cli', 'prop', 'gate'], d: `<p>A script or an exporter hands its pages to
+      <code>api.propose</code> and gets a proposal directory <code>promote</code> accepts.</p>
+      ${pre('from pathlib import Path\nfrom wiki_studio import api\nfrom wiki_studio.api import PageEdit\nfrom wiki_studio.paths import WikiPaths\n\npaths = WikiPaths.for_root(Path("."))\npage = api.read_page("decisions/deploy-window.md", paths)   # path, text, sha256\nedit = PageEdit("decisions/deploy-window.md", "update", page.text + "\\nMore.\\n",\n                "Extend.", base_sha256=page.sha256)\napi.promote(api.propose([edit], paths, name="deploy-window-more"), paths)')}` },
+  { t: 'A guidance page from an accepted harness edit', who: ['agent', 'cli', 'prop', 'you'], d: `<p>A harness loop
+      that accepts an edit to one of its skills or to a tool's guidance records it as a small JSON file.
+      Wiki Studio renders a <code>workflows/&lt;slug&gt;.md</code> page that cites the edited file, the task and the
+      evidence, lints it and writes a proposal. It never promotes, never approves and calls no model.</p>
+      ${pre('wiki-studio propose --harness-edit record.json')}
+      <p>The record format is provisional. The format, the review steps and the rollback procedure:
+      <code>docs/harness-guidance.md</code>.</p>` },
+  { t: 'A wiki in CI', who: ['cli', 'wiki'], d: `<p>Fail the build on a structural violation or a health finding:</p>
+      ${pre('pip install wiki-studio\nwiki-studio lint --health --strict')}
+      <p>Run <code>wiki-studio nightly --report &lt;path&gt;</code> on a schedule for the report; its exit code is 0
+      on a completed run, whatever it found.</p>` },
+  { t: 'A wiki at a custom path', who: ['cli'], d: `${pre('export WIKI_STUDIO_WIKI_DIR="$HOME/assistant/kb"\nexport WIKI_STUDIO_PROPOSALS_DIR="$HOME/assistant/inbox"\nwiki-studio lint')}
+      <p>The same settings can be passed as <code>--root</code>, <code>--wiki-dir</code> and
+      <code>--proposals-dir</code>, before or after the verb. Sources and proposals are confined to the root;
+      <code>--allow-out-of-repo</code> lifts that for a deliberate external file.</p>` },
+  { t: 'Drafting with a model', who: ['model', 'cli', 'prop'], d: `${pre('wiki-studio ingest notes/2026-10-12-meeting.md --backend claude\nwiki-studio query "what did we decide about retrieval order?" --backend claude')}
+      <p><code>ingest</code> asks a model CLI to turn a source into a proposal; it never writes the wiki.
+      <code>query</code> answers a question from the pages <code>find</code> selects, with citations. Both need a
+      backend on PATH.</p>` },
+  { t: 'Reset the search cache', who: ['cli'], d: `<p>The <code>fts5</code> ranker keeps an index beside the wiki. It
+      is derived data. To reset it, delete the file; the next <code>find</code> rebuilds it.</p>
+      ${pre('wiki-studio info')}<p><code>info</code> reports the cache's path and state
+      (<code>present</code>, <code>missing</code> or <code>unusable</code>, with a reason).</p>` },
+];
+
+/* ---------- 8. Reference ---------- */
+const LAYOUT = [
+  ['root', 'the git toplevel of the current directory', '<code>--root</code>, <code>WIKI_STUDIO_ROOT</code>'],
+  ['wiki directory', '<code>&lt;root&gt;/knowledge/wiki</code>', '<code>--wiki-dir</code>, <code>WIKI_STUDIO_WIKI_DIR</code>'],
+  ['proposals directory', '<code>&lt;root&gt;/doc_internal/proposals</code>', '<code>--proposals-dir</code>, <code>WIKI_STUDIO_PROPOSALS_DIR</code>'],
+  ['source roots', 'none', '<code>--source-root</code>, <code>WIKI_STUDIO_SOURCE_ROOTS</code>'],
+  ['schema override', '<code>&lt;wiki-dir&gt;/schema/</code>, used when present', ''],
+  ['wiki lock', 'beside the wiki: <code>.&lt;wiki-dir-name&gt;.wiki-studio.lock</code>', ''],
+  ['search cache', 'beside the wiki: <code>.&lt;wiki-dir-name&gt;.wiki-studio.search.sqlite</code>', '<code>--search-cache</code>, <code>WIKI_STUDIO_SEARCH_CACHE</code>'],
+  ['actor', 'none', '<code>--by</code>, <code>WIKI_STUDIO_ACTOR</code>'],
+  ['backend', 'auto-detected on PATH', '<code>--backend</code>, <code>WIKI_STUDIO_BACKEND</code>'],
+];
+const TYPES = [['decision', 'decisions/&lt;slug&gt;.md'], ['concept', 'concepts/&lt;slug&gt;.md'],
+  ['workflow', 'workflows/&lt;slug&gt;.md'], ['incident', 'incidents/&lt;slug&gt;.md'],
+  ['playbook', 'playbooks/&lt;slug&gt;.md'], ['glossary', 'glossary/&lt;slug&gt;.md'],
+  ['open-question', 'open-questions/&lt;slug&gt;.md'], ['index', 'index.md only'],
+  ['overview', 'overview.md only'], ['log', 'log.md only']];
+const EXITS = [[0, 'success'], [1, 'fatal lint findings; a rejected flag combination'],
+  [2, 'backend not found; usage error'], [3, 'backend invocation failed'],
+  [4, 'contract violation: a bad proposal, a malformed manifest, schema drift'],
+  [5, 'source file, page or proposal directory missing'], [6, 'output write failure'],
+  [7, 'a path outside the root or outside the wiki'], [8, 'verb not implemented'],
+  [9, 'promote: validation or a revision precondition failed, the wiki is unchanged; approve: refused'],
+  [10, 'promote: a write failed and was rolled back; the wiki lock timed out'], [11, 'audit-flush error']];
+const VERBS = [['init', 'creates the index, the log and the manifest', 'no'],
+  ['propose', 'writes a proposal from a draft directory or a harness-edit record', 'no'],
+  ['promote', 'applies a proposal; the only writer', 'no'], ['approve', 'records an approval of a live page', 'no'],
+  ['read', 'prints a page and its sha256', 'no'], ['find', 'lists the pages a question needs', 'no'],
+  ['similar', 'lists the pages most like one page', 'no'], ['lint', 'checks structure and health', 'no'],
+  ['findings', 'lists what needs a curator', 'no'], ['info', 'reports the build and the wiki', 'no'],
+  ['audit-flush', 'commits the ingest log to git', 'no'],
+  ['nightly', 'the unattended report', 'only with <code>--backend</code>'],
+  ['ingest', 'drafts a proposal from a source', 'yes'], ['query', 'answers a question from the pages', 'yes']];
+function fillTable(id, rows, fn) { $(id).querySelector('tbody').innerHTML = rows.map(fn).join(''); }
+
+/* ---------- tabs and keys ---------- */
+const TAB_IDS = [...document.querySelectorAll('#tabs button')].map(b => b.dataset.tab);
+function openTab(id) {
+  document.querySelectorAll('#tabs button').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === id); b.setAttribute('aria-selected', b.dataset.tab === id);
+  });
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === id));
+  if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+}
+const LISTS = { first: 'firstSteps', health: 'healthSteps', recipes: 'recipeSteps' };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input:not([type=checkbox]), textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  // Enter or Space on a focused box, step, row or state selects it.
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.step, .node, .st, tr.pick')) {
+    e.preventDefault(); return e.target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }
+  if (e.key >= '1' && e.key <= String(TAB_IDS.length)) return openTab(TAB_IDS[+e.key - 1]);
+  // Left and Right move through the open tab's list or diagram. Up and Down are left to scroll the page.
+  const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!d) return;
+  const cur = document.querySelector('main section.on').id;
+  e.preventDefault();
+  if (LISTS[cur]) $(LISTS[cur])._move(d);
+  else if (cur === 'gate') { stopPlay(); showGate(Math.max(0, Math.min(gatePath().length - 1, gi + d))); }
+  else if (cur === 'mcp') { toolSel = Math.max(0, Math.min(TOOLS.length - 1, toolSel + d)); drawTools(true); }
+  else if (cur === 'overview') {
+    const k = Object.keys(ACTORS); selectActor(k[(k.indexOf(actorSel) + d + k.length) % k.length], true);
+  } else if (cur === 'states') {
+    const k = Object.keys(STATES); selectState(k[(k.indexOf(stateSel) + d + k.length) % k.length], true);
+  }
+});
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+
+$('ovLegend').innerHTML = Object.values(ACTORS).map(a =>
+  `<span><i class="dot" style="background:${C[a.c]}"></i>${a.name}</span>`).join('');
+selectActor('gate');
+stepList('firstSteps', FIRST, 'firstDetail', stepDetail);
+initGate();
+selectState('unapproved');
+drawTools();
+stepList('healthSteps', HEALTH, 'healthDetail', stepDetail);
+fillTable('kindTable', KINDS, k => `<tr><td><code>${k[0]}</code></td><td>${k[1]}</td></tr>`);
+stepList('recipeSteps', RECIPES, 'recipeDetail', stepDetail);
+fillTable('layoutTable', LAYOUT, r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`);
+fillTable('typeTable', TYPES, r => `<tr><td><code>${r[0]}</code></td><td><code>${r[1]}</code></td></tr>`);
+fillTable('exitTable', EXITS, r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`);
+fillTable('verbTable', VERBS, r => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td></tr>`);
+if (TAB_IDS.includes(location.hash.slice(1))) openTab(location.hash.slice(1));
+</script>
+</body>
+</html>

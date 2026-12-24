@@ -157,6 +157,51 @@ passing the adapter conformance suite.
   verbs off the default surface; shipped as an extra on the official SDK
   with the standard-library core intact.
 
+## After Release C: 0.9 to 0.11
+
+The three releases above were the plan of October 2026, and all three
+shipped by 0.8.0. What followed was not planned here; each item came from an issue,
+was shaped and bet on as its own cycle, and is recorded in
+[`CHANGELOG.md`](../CHANGELOG.md). In short:
+
+- **0.9.0 (2026-11-08): conflicts between sources.** Two pages whose cited
+  sources disagree carry a `> [!conflict]` callout each, and `findings`
+  reports open, one-sided and dangling conflicts. 0.9.1 fixed one count;
+  0.9.2 made the curator persona follow the propose, promote, lint and
+  approve loop with `wiki-studio` commands.
+- **0.10.0 (2026-11-18): the unattended pass.** `wiki-studio nightly` runs
+  lint and the model-free findings, writes one report and, only with an
+  explicit backend, drafts link-only proposals. It never promotes or
+  approves.
+- **0.11.0 (2026-12-23): sources, similar pages, the gate record, harness
+  guidance.** `findings` compares each cited `path:` and `sha:` with git,
+  read-only and offline. `propose` hints at similar pages for a new page,
+  and `similar` lists them on request (CLI, library and a ninth MCP tool).
+  `api.gate_check` checks every landed page against the gate's own records.
+  `propose --harness-edit` turns an accepted harness edit into a proposed
+  guidance page. The MCP adapter refuses unknown tool arguments.
+
+None of this changed the product decision or the out-of-scope list below.
+Every addition is model-free or propose-only, and the promote gate is still
+the only writer.
+
+## What is open
+
+No release is planned and no pitch is shaped. A next direction, when there
+is one, is stated here by the owner. The open ends that already exist:
+
+- **Launch-sequence steps 3 and 4** (the pilot with three teams; the
+  adapter in registries) are not recorded as done.
+- **A Kiro host run.** Claude Code has recorded host runs for 0.8.0 and
+  0.11.0 (`conformance/runs/`); Kiro is documented and has none
+  ([issue 199](https://github.com/gosha70/wiki-studio/issues/199)).
+- **The harness-edit record is provisional** until a real accepted edit has
+  used it ([issue 203](https://github.com/gosha70/wiki-studio/issues/203)).
+- **Adoption downstream.** code-copilot-team moved to 0.11.0 on 2026-12-23
+  (gosha70/code-copilot-team#620, closed). memkernel's check against 0.11.0
+  is open:
+  [gosha70/memkernel#205](https://github.com/gosha70/memkernel/issues/205).
+
 ## Evidence
 
 Correctness tests run on every release. Integration measurement starts with
@@ -191,9 +236,19 @@ comparison between the arms, and its token totals do not compare across
 groups. [`eval/composition/design.md`](../eval/composition/design.md)
 explains the ceiling with the report's numbers and states what a task set, a
 versioned composition arm and a curator policy need so that `bare` fails and
-the arms can differ. No governed-composition measurement able to discriminate
-the arms has been run; that measurement is memkernel's to preregister and
-run. The design is filed as [memkernel #90](https://github.com/gosha70/memkernel/issues/90) and this repository's successor issue is
+the arms can differ. That measurement was memkernel's to preregister and
+run, and it has now run: memkernel's preregistered lc-correct measured run
+(gosha70/memkernel#168; 10 chains, 6 arms, 3 runs, 360 valid sessions)
+published
+[its report](https://github.com/gosha70/memkernel/blob/74b21e9431701b96127548a3bcc8049397a2c1f4/eval/lifecycle-suite/report-lc-correct.md)
+on 2026-12-19. All four treatment arms (memkernel, a `CLAUDE.md` file, the
+governed composition, files plus grep) were separated from `bare` (0 of 30
+corrected rules), and they were not separated from each other:
+the governed composition corrected 26 of 30 and was not ahead of memkernel
+alone (30 of 30). Its four misses were refusals by the scripted curator,
+which the report does not read as evidence that the governed workflow is
+weaker. So the run shows that corrections reach the agent, and does not
+show that governance improves task outcomes. The design is filed as [memkernel #90](https://github.com/gosha70/memkernel/issues/90) and this repository's successor issue is
 [#75](https://github.com/gosha70/wiki-studio/issues/75); the successor issue's text is committed under `eval/composition/`.
 
 ## Launch sequence
@@ -229,3 +284,16 @@ crash-safe multi-file transactions unless a deployment need justifies them.
   (PR #37), reviewed twice and approved; this roadmap written. A plan review
   the same day returned the bundle to draft for revisions to the submission
   identity, recovery and containment requirements; re-approval pending.
+- 2026-10-24: 0.6.0, Release A.
+- 2026-10-27: 0.7.0, Wiki Studio's half of Release B; Release B closed on
+  2026-10-30 with memkernel 0.6.0.
+- 2026-10-29: 0.8.0, Release C. 2026-11-04: 0.8.1, the quickstarts and the
+  correction-loop demonstration.
+- 2026-11-08: 0.9.0, conflict callouts (0.9.1 on 2026-11-15, 0.9.2 on
+  2026-11-17).
+- 2026-11-18: 0.10.0, `nightly`.
+- 2026-12-19: memkernel publishes the measured lc-correct run; issue 75
+  closed.
+- 2026-12-23: 0.11.0. "After Release C" and "What is open" added to this
+  page (issue 198). The three planned releases were complete with 0.8.0;
+  launch-sequence steps 3 and 4 are still open.
