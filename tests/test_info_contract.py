@@ -68,7 +68,7 @@ class TestApiInfo(ManifestCase):
                 "findings": 1,
                 "nightly": 1,
                 "gate_check": 1,
-                "harness_edit": 1,
+                "harness_edit": 2,
             },
         )
         self.assertEqual(

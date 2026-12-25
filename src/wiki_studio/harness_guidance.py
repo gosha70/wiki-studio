@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """wiki_studio.harness_guidance — an accepted harness edit as a ``workflow`` guidance page (issue 154).
 
-The accepted-edit record, version 1 (``docs/harness-guidance.md``), is
+The accepted-edit record, versions 1 and 2 (``docs/harness-guidance.md``), is
 wiki-studio's input until the harness epic's patch schema exists. This module
 holds the pieces of ``api.propose_guidance`` that need no wiki write:
 
@@ -37,10 +37,11 @@ from typing import TYPE_CHECKING, Any
 
 from .contract import HARNESS_EDIT_FORMAT_VERSION
 from .errors import ContractViolationError, OutputWriteError, PathOutsideRootError, SourceMissingError
+from .fact_diff import _split_frontmatter, _without_fences
 from .promoter import INDEX_NAME, LOG_NAME, PLAN_FILE_NAME, RECEIPT_FILE_NAME, _is_safe_relative_path
 from .proposal import PageEdit, _frontmatter_keys, is_page_id, new_page_id
 from .review import frontmatter_page_id, frontmatter_value, superseded_by
-from .revisions import _FENCE_OPEN_RE, SHA_MAX_LENGTH, SHA_MIN_LENGTH, SOURCES_KEY
+from .revisions import _FENCE_OPEN_RE, REVISIT_PREFIX, SHA_MAX_LENGTH, SHA_MIN_LENGTH, SOURCES_KEY, revisit_when
 from .schema import PAGE_ID_KEY, PAGE_TYPE_DIRS, PAGE_TYPES, REQUIRED_KEYS
 
 if TYPE_CHECKING:
@@ -50,7 +51,9 @@ if TYPE_CHECKING:
 # ── the record ────────────────────────────────────────────────
 
 VERSION_KEY = "harness_edit_version"
-READ_VERSIONS: tuple[int, ...] = (HARNESS_EDIT_FORMAT_VERSION,)
+VERSION_1 = 1
+VERSION_2 = HARNESS_EDIT_FORMAT_VERSION
+READ_VERSIONS: tuple[int, ...] = (VERSION_1, VERSION_2)
 COMPONENTS: tuple[str, ...] = ("skill", "tool_guidance")
 DECISION_ACCEPTED = "accepted"
 GUIDANCE_PAGE_TYPE = "workflow"
@@ -91,6 +94,10 @@ REQUIRED_RECORD_KEYS: tuple[str, ...] = (
 )
 OPTIONAL_RECORD_KEYS: tuple[str, ...] = (KEY_RELATED, KEY_EVIDENCE_SCHEMAS, KEY_REVIEWED_BY)
 BLOCK_KEYS: tuple[str, ...] = (KEY_WHEN_TO_USE, KEY_STEPS, KEY_VERIFICATION)
+# Version 2's keys, all optional; a version 1 record refuses them as keys it does not have.
+KEY_HARNESS_COPIES = "harness_copies"
+KEY_REVIEWED_ON = "reviewed_on"
+KEY_REVISIT_WHEN = "revisit_when"
 
 # The citation forms (rule C).
 CITATION_ISSUE = "issue"
@@ -128,6 +135,8 @@ MAX_CITATION_NUMBER = 999999999
 MAX_HOST_LENGTH = 253
 MAX_LABEL_LENGTH = 63
 MAX_PORT = 65535
+MAX_HARNESS_COPIES = 16
+MAX_REVISIT_LENGTH = 500
 # An offending value is shown through repr() and cut to this many characters.
 MAX_VALUE_SHOWN = 80
 VALUE_CUT_MARK = "..."
@@ -155,6 +164,9 @@ _TITLE_REFUSED_CHARS = frozenset("[]\\`<>")
 _TITLE_REFUSED_TEXT: tuple[str, ...] = (": ", " #")
 _TITLE_FIRST_CATEGORIES = ("L", "N")
 _TITLE_REFUSED_LAST = ":"
+# Version 2: a title with that text or that last character is written double-quoted, and refuses these.
+_TITLE_QUOTE = '"'
+_TITLE_QUOTED_REFUSED_LAST = "'"
 
 # Rule M, outside fences.
 _ATX_H1_H2_RE = re.compile(r"^ {0,3}#{1,2}(?:[ \t]|$)")
@@ -217,6 +229,10 @@ TASK_LABEL = "Task:"
 EVIDENCE_LABEL = "Evidence:"
 EVIDENCE_SCHEMA_LABEL = "Evidence schema:"
 REVIEWED_BY_LABEL = "Reviewed by (the record's claim, not an approval):"
+COPY_LABEL = "Same edit, also in:"
+REVIEWED_ON_LABEL = "Reviewed on:"
+EVIDENCE_HEADING_LINE = f"## {EVIDENCE_HEADING}"
+_ACCEPTED_LINE_RE = re.compile(rf"- {re.escape(ACCEPTED_LABEL)} ([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})")
 LOG_REASON = "accepted harness edit"
 CREATE_RATIONALE = "The guidance page of an accepted harness edit."
 UPDATE_RATIONALE = "The guidance page replaced by a later accepted harness edit."
@@ -228,6 +244,7 @@ PLAN_BASE_KEY = "base_sha256"
 
 REMEDY_KEYS = "remove the key or the marker with an ordinary `propose --from` update, or use another slug"
 REMEDY_ORDER = "check the edit against the current page and, if it still applies, accept it again with a new date"
+REMEDY_ORDER_REVIEWED = f"{REMEDY_ORDER}, or give the date of that check as `{KEY_REVIEWED_ON}`"
 REMEDY_DATE = (
     "add or correct the page's last_reviewed date (YYYY-MM-DD) with an ordinary `propose --from` update, "
     "then send the record again"
@@ -282,6 +299,14 @@ class HarnessEdit:
     evidence_schemas: tuple[tuple[str, str], ...]
     reviewed_by: str | None
     sha256: str
+    harness_copies: tuple[str, ...] = ()
+    reviewed_on: str | None = None
+    revisit_when: str | None = None
+
+    @property
+    def page_date(self) -> str:
+        """The page's ``last_reviewed``: ``reviewed_on`` when given (version 2), else ``accepted_on``."""
+        return self.reviewed_on if self.reviewed_on is not None else self.accepted_on
 
     @property
     def page_path(self) -> str:
@@ -375,13 +400,31 @@ def _rule_s(value: str) -> str | None:
     return None
 
 
-def _rule_t(value: str) -> str | None:
-    """Rule T, on top of rule S: what a plain YAML scalar, the H1 and the index link text all read the same."""
+def _title_needs_quotes(title: str) -> bool:
+    """Version 2: a title with ``: `` or `` #``, or ending in ``:``, is written as a double-quoted scalar."""
+    return any(text in title for text in _TITLE_REFUSED_TEXT) or title.endswith(_TITLE_REFUSED_LAST)
+
+
+def _rule_t(value: str, version: int = VERSION_1) -> str | None:
+    """Rule T, on top of rule S: what a plain YAML scalar, the H1 and the index link text all read the same.
+
+    Version 2 allows ``: ``, `` #`` and a final ``:``, and then quotes the
+    title, so such a title may hold no ``"`` and may not end with ``'``.
+    """
     if not unicodedata.category(value[0]).startswith(_TITLE_FIRST_CATEGORIES):
         return f"rule T: the first character {value[0]!r} is not a letter or a digit"
     refused = sorted({char for char in value if char in _TITLE_REFUSED_CHARS})
     if refused:
         return f"rule T: the characters {', '.join(map(repr, refused))} are refused"
+    if version == VERSION_2:
+        if not _title_needs_quotes(value):
+            return None
+        quoted = "a title written quoted (it has ': ' or ' #', or ends with ':')"
+        if _TITLE_QUOTE in value:
+            return f"rule T: {quoted} may not contain {_TITLE_QUOTE!r}"
+        if value.endswith(_TITLE_QUOTED_REFUSED_LAST):
+            return f"rule T: {quoted} may not end with {_TITLE_QUOTED_REFUSED_LAST!r}"
+        return None
     for text in _TITLE_REFUSED_TEXT:
         if text in value:
             return f"rule T: {text!r} is refused"
@@ -623,12 +666,14 @@ def _check_reference(value: object, max_length: int = MAX_REFERENCE_LENGTH) -> s
     return None
 
 
-def _read_text(field: str, value: object, problems: _Problems, max_length: int, *, title: bool = False) -> str | None:
-    """A single-line text field: rule S, and rule T for the title."""
+def _read_text(
+    field: str, value: object, problems: _Problems, max_length: int, *, title: bool = False, version: int = VERSION_1
+) -> str | None:
+    """A single-line text field: rule S, and rule T of ``version`` for the title."""
     if not isinstance(value, str):
         problems.add(field, f"must be a string, got {_shown(value)}")
         return None
-    problem = _length_problem(value, 1, max_length) or _rule_s(value) or (_rule_t(value) if title else None)
+    problem = _length_problem(value, 1, max_length) or _rule_s(value) or (_rule_t(value, version) if title else None)
     if problem is not None:
         problems.add(field, problem)
         return None
@@ -732,6 +777,84 @@ def _read_schemas(value: object, problems: _Problems) -> tuple[tuple[str, str], 
     return tuple(sorted(value.items()))
 
 
+def _checked_evidence_paths(data: dict[Any, Any]) -> frozenset[str]:
+    """The ``path`` of every ``{path, sha}`` entry of the record's ``evidence``: sources ``findings`` checks."""
+    evidence = data.get(KEY_EVIDENCE)
+    if not isinstance(evidence, list):
+        return frozenset()
+    return frozenset(
+        entry[CITATION_PATH]
+        for entry in evidence
+        if isinstance(entry, dict)
+        and frozenset(entry) == {CITATION_PATH, CITATION_SHA}
+        and isinstance(entry[CITATION_PATH], str)
+    )
+
+
+def _read_copies(value: object, data: dict[Any, Any], problems: _Problems) -> tuple[str, ...] | None:
+    """Version 2's ``harness_copies``: 1-16 paths (rule P), none ``harness_file.path``, a repeat or a checked source."""
+    if not isinstance(value, list):
+        problems.add(KEY_HARNESS_COPIES, f"must be an array of strings, got {_shown(value)}")
+        return None
+    before = len(problems.items)
+    if not 1 <= len(value) <= MAX_HARNESS_COPIES:
+        problems.add(KEY_HARNESS_COPIES, f"must have 1-{MAX_HARNESS_COPIES} entries, got {len(value)}")
+    harness_file = data.get(KEY_HARNESS_FILE)
+    harness_path = harness_file.get(CITATION_PATH) if isinstance(harness_file, dict) else None
+    checked = _checked_evidence_paths(data)
+    seen: set[str] = set()
+    for index, entry in enumerate(value):
+        field = f"{KEY_HARNESS_COPIES}[{index}]"
+        problem = _check_repo_path(entry)
+        if problem is not None:
+            problems.add(field, problem)
+            continue
+        if entry == harness_path:
+            problems.add(field, f"is {KEY_HARNESS_FILE}.{CITATION_PATH}; a copy is another file: {_shown(entry)}")
+        elif entry in seen:
+            problems.add(field, f"repeats an earlier entry: {_shown(entry)}")
+        elif entry in checked:
+            problems.add(
+                field,
+                f"is the path of a {{{CITATION_PATH}, {CITATION_SHA}}} {KEY_EVIDENCE} entry, which findings checks "
+                f"as a source; a copy is not one: {_shown(entry)}",
+            )
+        seen.add(entry)
+    if len(problems.items) > before:
+        return None
+    return tuple(value)
+
+
+def _read_reviewed_on(value: object, data: dict[Any, Any], problems: _Problems) -> str | None:
+    """Version 2's ``reviewed_on``: a calendar date not earlier than ``accepted_on``."""
+    problem = _check_date(value)
+    accepted_on = data.get(KEY_ACCEPTED_ON)
+    if (
+        problem is None
+        and isinstance(value, str)
+        and isinstance(accepted_on, str)
+        and _is_date(accepted_on)
+        and value < accepted_on
+    ):
+        problem = f"must not be earlier than {KEY_ACCEPTED_ON} ({accepted_on}), got {_shown(value)}"
+    if problem is not None:
+        problems.add(KEY_REVIEWED_ON, problem)
+        return None
+    return value if isinstance(value, str) else None
+
+
+def _check_revisit_lines(field: str, value: str, problems: _Problems) -> None:
+    """FR-005: with ``revisit_when`` given, a block line ``findings`` would read first as the page's revisit line."""
+    block, offset = _trim_block(value)
+    for index, line in enumerate(_without_fences(block).split("\n")):
+        if revisit_when(line) is not None:
+            problems.add(
+                field,
+                f"line {offset + index + 1}: a {REVISIT_PREFIX!r} line, while {KEY_REVISIT_WHEN} is given "
+                "(findings reads only the first such line on the page, and this one comes before the rendered one)",
+            )
+
+
 def _canonical(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
@@ -750,6 +873,11 @@ def _check_fields(data: dict[Any, Any]) -> tuple[_Problems, dict[str, Any]]:
     read: dict[str, Any] = {}
     slug = data.get(KEY_SLUG)
     page = page_path_for(slug) if isinstance(slug, str) and _SLUG_RE.fullmatch(slug) else None
+    # A version 2 record gets version 2's rules; any other record, an unread version included, version 1's.
+    version = data.get(VERSION_KEY)
+    version_2 = _is_int(version) and version == VERSION_2
+    rules = VERSION_2 if version_2 else VERSION_1
+    revisit_given = version_2 and KEY_REVISIT_WHEN in data
     for key, value in data.items():
         if key == VERSION_KEY:
             if not _is_int(value):
@@ -779,7 +907,7 @@ def _check_fields(data: dict[Any, Any]) -> tuple[_Problems, dict[str, Any]]:
             else:
                 read[key] = value
         elif key == KEY_TITLE:
-            read[key] = _read_text(key, value, problems, MAX_TITLE_LENGTH, title=True)
+            read[key] = _read_text(key, value, problems, MAX_TITLE_LENGTH, title=True, version=rules)
         elif key == KEY_ACCEPTED_ON:
             problem = _check_date(value)
             if problem is None:
@@ -792,6 +920,8 @@ def _check_fields(data: dict[Any, Any]) -> tuple[_Problems, dict[str, Any]]:
             read[key] = _read_text(key, value, problems, MAX_REVIEWED_BY_LENGTH)
         elif key in BLOCK_KEYS:
             read[key] = _read_block(key, value, problems)
+            if read[key] is not None and revisit_given:
+                _check_revisit_lines(key, value, problems)
         elif key == KEY_RELATED:
             read[key] = _read_related(value, page, problems)
         elif key == KEY_HARNESS_FILE:
@@ -802,8 +932,14 @@ def _check_fields(data: dict[Any, Any]) -> tuple[_Problems, dict[str, Any]]:
             read[key] = _read_evidence(value, problems)
         elif key == KEY_EVIDENCE_SCHEMAS:
             read[key] = _read_schemas(value, problems)
+        elif version_2 and key == KEY_HARNESS_COPIES:
+            read[key] = _read_copies(value, data, problems)
+        elif version_2 and key == KEY_REVIEWED_ON:
+            read[key] = _read_reviewed_on(value, data, problems)
+        elif version_2 and key == KEY_REVISIT_WHEN:
+            read[key] = _read_text(key, value, problems, MAX_REVISIT_LENGTH)
         else:
-            problems.add(_shown(key) if not isinstance(key, str) else key, "not a key of version 1")
+            problems.add(_shown(key) if not isinstance(key, str) else key, f"not a key of version {rules}")
     for key in REQUIRED_RECORD_KEYS:
         if key not in data:
             problems.add(key, "missing (a required key)")
@@ -853,7 +989,7 @@ def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def read_record(record: str | os.PathLike[str] | Mapping[str, Any], paths: WikiPaths) -> HarnessEdit:
-    """Read and check one accepted-edit record, version 1 (a file path or a mapping).
+    """Read and check one accepted-edit record, version 1 or 2 (a file path or a mapping).
 
     A path is taken as given (relative to the current directory):
     ``PathOutsideRootError`` (exit 7) outside the root, ``SourceMissingError``
@@ -885,6 +1021,9 @@ def read_record(record: str | os.PathLike[str] | Mapping[str, Any], paths: WikiP
         evidence_schemas=read.get(KEY_EVIDENCE_SCHEMAS) or (),
         reviewed_by=read.get(KEY_REVIEWED_BY),
         sha256=hashlib.sha256(_canonical(data).encode("utf-8")).hexdigest(),
+        harness_copies=read.get(KEY_HARNESS_COPIES) or (),
+        reviewed_on=read.get(KEY_REVIEWED_ON),
+        revisit_when=read.get(KEY_REVISIT_WHEN),
     )
 
 
@@ -892,12 +1031,12 @@ def read_record(record: str | os.PathLike[str] | Mapping[str, Any], paths: WikiP
 
 
 def _evidence_lines(edit: HarnessEdit) -> list[str]:
-    lines = [
-        f"- {CHANGE_LABEL} {edit.change_summary}",
-        f"- {COMPONENT_LABEL} {edit.component}",
-        f"- {ACCEPTED_LABEL} {edit.accepted_on}",
-        f"- {TASK_LABEL} `{edit.task_ref.evidence_text()}`",
-    ]
+    lines = [f"- {CHANGE_LABEL} {edit.change_summary}", f"- {COMPONENT_LABEL} {edit.component}"]
+    lines.extend(f"- {COPY_LABEL} `{path}`" for path in edit.harness_copies)
+    lines.append(f"- {ACCEPTED_LABEL} {edit.accepted_on}")
+    if edit.reviewed_on is not None:
+        lines.append(f"- {REVIEWED_ON_LABEL} {edit.reviewed_on}")
+    lines.append(f"- {TASK_LABEL} `{edit.task_ref.evidence_text()}`")
     for entry in edit.evidence:
         text = entry.evidence_text() if isinstance(entry, Citation) else entry
         lines.append(f"- {EVIDENCE_LABEL} `{text}`")
@@ -908,14 +1047,22 @@ def _evidence_lines(edit: HarnessEdit) -> list[str]:
 
 
 def render_page(edit: HarnessEdit, page_id: str) -> str:
-    """The guidance page of ``edit``: model-free, deterministic, ``\\n`` line endings, one final newline."""
+    """The guidance page of ``edit``: model-free, deterministic, ``\\n`` line endings, one final newline.
+
+    A version 1 record has no value any version 2 branch reads (rule T
+    refuses every title that would be quoted), so it renders as before.
+    """
+    title = f"{_TITLE_QUOTE}{edit.title}{_TITLE_QUOTE}" if _title_needs_quotes(edit.title) else edit.title
+    verification = edit.verification
+    if edit.revisit_when is not None:
+        verification = f"{verification}\n\n{REVISIT_PREFIX} {edit.revisit_when}"
     lines = [
         FRONTMATTER_MARKER,
         f"{PAGE_TYPE_KEY}: {GUIDANCE_PAGE_TYPE}",
         f"slug: {edit.slug}",
-        f"title: {edit.title}",
+        f"title: {title}",
         f"{STATUS_KEY}: {STATUS_STABLE}",
-        f"{LAST_REVIEWED_KEY}: {edit.accepted_on}",
+        f"{LAST_REVIEWED_KEY}: {edit.page_date}",
         f"{SOURCES_KEY}:",
         *edit.harness_file.sources_lines(),
         *edit.task_ref.sources_lines(),
@@ -927,7 +1074,7 @@ def render_page(edit: HarnessEdit, page_id: str) -> str:
     for heading, block in (
         (WHEN_HEADING, edit.when_to_use),
         (STEPS_HEADING, edit.steps),
-        (VERIFICATION_HEADING, edit.verification),
+        (VERIFICATION_HEADING, verification),
     ):
         lines.extend(["", f"## {heading}", "", block])
     lines.extend(["", f"## {RELATED_HEADING}", ""])
@@ -976,10 +1123,62 @@ def _update_refusals(edit: HarnessEdit, text: str) -> tuple[list[str], list[str]
     elif not _is_date(live_date):
         reasons.append(f"its {LAST_REVIEWED_KEY} {live_date!r} is not a YYYY-MM-DD date, so the order cannot be known")
         remedies.append(REMEDY_DATE)
+    elif edit.version != VERSION_1:
+        reasons_v2, remedies_v2 = _older_edit_refusals(edit, text, live_date)
+        reasons.extend(reasons_v2)
+        remedies.extend(remedies_v2)
     elif edit.accepted_on < live_date:
-        reasons.append(f"the page was last reviewed on {live_date}, after this edit was accepted on {edit.accepted_on}")
+        reasons.append(_reviewed_after_accepted(live_date, edit.accepted_on))
         remedies.append(REMEDY_ORDER)
     return reasons, list(dict.fromkeys(remedies))
+
+
+def _reviewed_after_accepted(live_date: str, accepted_on: str) -> str:
+    """Version 1's message of the "Older records" rule."""
+    return f"the page was last reviewed on {live_date}, after this edit was accepted on {accepted_on}"
+
+
+def _older_edit_refusals(edit: HarnessEdit, text: str, live_date: str) -> tuple[list[str], list[str]]:
+    """Version 2's two checks (FR-004a): the page date against ``last_reviewed``, ``accepted_on`` against the live one.
+
+    When both fail, version 1's remedy alone is given: a new acceptance date
+    answers both, while a ``reviewed_on`` cannot answer the second.
+    """
+    reasons: list[str] = []
+    page_date_older = edit.page_date < live_date
+    if page_date_older:
+        if edit.reviewed_on is None:
+            reasons.append(_reviewed_after_accepted(live_date, edit.accepted_on))
+        else:
+            reasons.append(f"the page was last reviewed on {live_date}, after this record's page date {edit.page_date}")
+    live_accepted = _live_accepted_on(text) or live_date
+    if edit.accepted_on < live_accepted:
+        reasons.append(
+            f"the live guidance was accepted on {live_accepted}, after this edit was accepted on {edit.accepted_on}"
+        )
+        return reasons, [REMEDY_ORDER]
+    return reasons, [REMEDY_ORDER_REVIEWED] if page_date_older else []
+
+
+def _live_accepted_on(text: str) -> str | None:
+    """The first ``- Accepted on: YYYY-MM-DD`` line of the page's ``## Evidence`` section, outside fenced code.
+
+    The section runs from its first ``## Evidence`` heading to the next
+    heading of level 1 or 2; fenced code is blanked first, so an example
+    page shown in a ``steps`` block is not read. None when there is no such
+    line (the caller then takes ``last_reviewed``).
+    """
+    in_evidence = False
+    for line in _without_fences(_split_frontmatter(text)[1]).split("\n"):
+        if _ATX_H1_H2_RE.match(line):
+            if in_evidence:
+                return None
+            in_evidence = line.strip() == EVIDENCE_HEADING_LINE
+            continue
+        match = _ACCEPTED_LINE_RE.fullmatch(line.rstrip()) if in_evidence else None
+        if match is not None and _is_date(match.group(1)):
+            return match.group(1)
+    return None
 
 
 def _log_line(edit: HarnessEdit, action: str) -> str:

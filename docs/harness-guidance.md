@@ -7,9 +7,15 @@ edit into a reviewed `workflow` page of the wiki.
 ## The accepted-edit record, version 1
 
 The record is wiki-studio's input. Whatever accepts a harness edit writes
-it; wiki-studio reads it and drafts a proposal from it. The format is
-provisional: it ships from 0.11.0, but it may still change, in a new record
-version, until a real accepted edit has used it. It is not a proposal for the
+it; wiki-studio reads it and drafts a proposal from it. Version 1 ships from
+0.11.0. Its first real use was code-copilot-team PR 614's change to its
+`auto-build-loop` skill: the page was proposed, promoted and linted, and
+landed in that repository's wiki with code-copilot-team PR 635 on
+2026-12-24. What that use found is
+[version 2](#the-accepted-edit-record-version-2). Version 2 is newer than
+0.11.0: 0.11.0 reads version 1 only and refuses a version 2 record, and the
+package built from this repository after 0.11.0 reads versions 1 and 2. A
+version 1 record keeps working unchanged. It is not a proposal for the
 shared patch schema of the harness epic, which does not exist yet. When that
 schema exists, it gets its own reader here (see the mapping below).
 
@@ -296,6 +302,9 @@ The table has one row per record field and per lesson field.
 | `evidence` | `evidence` | same name, different shape (here each entry is a citation object or an opaque reference under rule R; in the lesson, a list of opaque strings) | an opaque reference here is a lesson evidence string |
 | `evidence_schemas` | `evidence_schemas` | same | an object of strings to strings in both; this record limits it to 16 pairs under rule R |
 | `reviewed_by` | `reviewed_by` | same | the caller's claim in both, never checked; this record applies rule S and 200 characters |
+| `harness_copies` (version 2) | — | not in the lesson | the lesson names no file; its memory content is the proposed edit |
+| `reviewed_on` (version 2) | — | not in the lesson | the lesson's `created_at` is when memkernel wrote it, and its `reviewed_by` says who reviewed, not when |
+| `revisit_when` (version 2) | — | not in the lesson | the lesson's `expires_at` is a time after which the lesson is hidden, not a condition for checking the guidance again |
 | — | `applicability` | lesson only (not read) | |
 | — | `repo` | lesson only (not read) | |
 | — | `task_type` | lesson only (not read) | |
@@ -304,9 +313,11 @@ The table has one row per record field and per lesson field.
 | — | `created_at` | lesson only (not read) | set by memkernel |
 
 **The second reader.** Each input format gets its own reader onto the same
-internal value, `HarnessEdit`, chosen by the format's version key; the
-render does not change. When the epic's patch schema exists, it gets a
-reader here, and version 1 of this record stays readable.
+internal value, `HarnessEdit`, chosen by the format's version key; version 2
+of this record changes the render only where a version 2 key or a quoted
+title is present ([version 2](#the-accepted-edit-record-version-2)), so a
+version 1 record renders as before. When the epic's patch schema exists, it
+gets a reader here, and version 1 of this record stays readable.
 
 ### Example
 
@@ -337,6 +348,331 @@ name a page that exists in the wiki, or lint refuses the proposal (exit 9).
   "reviewed_by": "maintainer"
 }
 ```
+
+## The accepted-edit record, version 2
+
+This section is the contract for version 2, written and reviewed before the
+code that reads it. Version 2 is newer than 0.11.0, which reads version 1
+only and refuses a version 2 record; the package built from this repository
+after 0.11.0 reads versions 1 and 2
+([The versions read](#the-versions-read)).
+
+### What changed and why
+
+Version 1 was tried on a real accepted edit on 2026-12-24: code-copilot-team
+PR 614's change to its `auto-build-loop` skill. Propose, promote and lint
+worked, and the page was opened for review as code-copilot-team PR 635,
+which landed it the same day. The
+trial, recorded on issue 203 that day, found four things version 1 cannot
+say. Version 2 adds exactly these:
+
+1. **A title with `: `.** Rule T refuses `: `, ` #` and a final `:`, because
+   version 1 writes the title as a plain YAML scalar, so "Auto-build: a build
+   session builds every task" had to be reworded. Version 2 writes such a
+   title double-quoted ([Titles in version 2](#titles-in-version-2)).
+2. **One edit, several copies.** PR 614 changed the same skill in five
+   files: `shared/skills/` and four adapter copies. Version 1 takes one
+   `harness_file`, so the others could only be listed as evidence, which
+   they are not. Version 2 adds `harness_copies`.
+3. **The page date.** Version 1 writes `last_reviewed` as `accepted_on`, so a
+   page reviewed two days after the edit was accepted, citing a source
+   retrieved that day, still shows the earlier date. Version 2 adds
+   `reviewed_on`.
+4. **The revisit line.** `findings` quotes a page's `Revisit when:` line in
+   every `source-revision-changed` finding. Version 1 carries one only as a
+   line its writer puts inside a block, which the writer has to know to do.
+   Version 2 adds `revisit_when`.
+
+Nothing else changes: no new page type, frontmatter key, exit code, CLI flag
+or MCP tool, and the `index.md` and `log.md` lines are version 1's (the log
+line stays dated `accepted_on`; where those lines go is issue 210, apart
+from this version).
+
+### The versions read
+
+The record's `harness_edit_version` chooses the rules:
+
+- **Version 1** is read by exactly the
+  [version 1 rules](#the-accepted-edit-record-version-1). A version 2 key in
+  it is refused (exit 4) as "not a key of version 1", and a title with `: `
+  is still refused by its rule T. It renders the page, `index.md` line and
+  `log.md` line it rendered before version 2 existed, byte for byte, so a
+  page it published still reads `up_to_date` when the record is sent again.
+- **Version 2** is read by the version 1 rules, with the title rule of
+  [Titles in version 2](#titles-in-version-2), which is rule T without its
+  text part, plus the
+  three optional keys below. Its problems are collected with version 1's, in
+  record order, in the same `harness-edit record refused:` message.
+- **Any other version** is refused (exit 4); the message names the value and
+  the versions read.
+
+`info --json` reports `formats.harness_edit: 2`, the highest version read.
+
+### Fields in version 2
+
+Version 2 has every key of version 1 and these three, all optional. As in
+version 1, an optional key is omitted when it has no value; it is never
+`null`, and an empty array is refused.
+
+| Field | JSON type | Required | Limits | Refused when |
+|---|---|---|---|---|
+| `harness_edit_version` | integer | yes | `2` | as in version 1 |
+| `harness_copies` | array of strings | no | 1-16 entries, each rule P | empty; more than 16; an entry that is not a string or fails rule P; an entry equal to `harness_file.path`, to an earlier entry, or to the `path` of an `evidence` entry of the `{path, sha}` form |
+| `reviewed_on` | string | no | `YYYY-MM-DD`, a real calendar date, not earlier than `accepted_on` | another shape; no such date; earlier than `accepted_on` |
+| `revisit_when` | string | no | 1-500 characters, rule S | a rule fails; any of `when_to_use`, `steps` or `verification` has a `Revisit when:` line ([The revisit line](#the-revisit-line)) |
+
+**The copies** are the same edit, at the same commit as `harness_file`, in
+other files of the repository: an adapter's copy of a shared skill, for
+example. They take no sha of their own. They are not sources: they are not
+written in `sources:`, so `findings` checks `harness_file` alone, and a
+later edit of the skill gives one `source-revision-changed` finding, not one
+per copy. A copy that changes on its own is therefore not flagged. A copy
+also listed in `evidence` as `{path, sha}` would be a checked source after
+all, so that is refused. Because the copies add no `sources:` lines, the
+frontmatter line count of [Why 16 citations](#fields) is unchanged.
+
+**The page date** is the date a person checked this accepted edit against
+the current page: `reviewed_on` when given, else `accepted_on`. The render
+writes it as the page's `last_reviewed`. `accepted_on` stays the date the
+edit was accepted, on the `Accepted on:` line and in the `log.md` line. The
+check against `accepted_on` never reads the clock.
+
+### Titles in version 2
+
+Version 2's title rule is rule T without its text part: `: `, ` #` and a
+final `:` are allowed. Everything else of rules S and T stays: the 1-120
+characters, a first character that is a letter or a digit, and none of `[`,
+`]`, `\`, `` ` ``, `<` or `>`.
+
+A version 2 title that contains `: ` or ` #`, or ends with `:`, is written in
+the frontmatter as a double-quoted scalar, `title: "<title>"`. Such a title
+is refused (exit 4) when it also contains `"` or ends with `'`. Every other
+title is written plain, as in version 1, so a version 2 title that version 1
+accepts writes the same `title:` line. The H1 and the `index.md` link text
+are the title unquoted, as in version 1.
+
+**Why the readers now agree.** Version 1 refused quoting because the
+package's frontmatter readers disagree on quoted values (the `title` row of
+[Unsafe text](#unsafe-text)). They differ on single quotes, on backslash
+escapes and on quotes at one end only. A title quoted by this rule has
+double quotes at both ends, no `"` inside, no `\` (rule T refuses it) and no
+final `'`, and each reader gives the same unquoted text:
+
+- `lint._field` removes a leading `"` and a trailing `"`;
+- `review.frontmatter_value` removes one pair of `"`;
+- `api._page_title` strips every leading and trailing `"`, then every
+  leading and trailing `'`: the title starts with a letter or a digit and
+  does not end with `'`, so nothing of it is stripped (a final `'` would
+  be, which is why it is refused);
+- `yaml_lite.unquote` removes one pair of `"` and unescapes nothing, which
+  loses nothing because the title holds no `\`;
+- a YAML reader reads a double-quoted scalar with no `\` and no `"` inside
+  as the text between the quotes, `: ` and ` #` included;
+- memkernel's page parser removes one pair of matching quotes. Read with
+  read-only git at memkernel commit
+  `4a3a7942f5f08358ee427dff402f8b4e44dc5da9` (main, committed 2026-12-23),
+  file `src/memkernel/wiki/pages.py`: `parse_page`, which `WikiImporter`
+  calls, splits each column-0 frontmatter line at its first `:` and passes
+  the value to `_unquote`, which strips surrounding whitespace and removes
+  one pair of matching `"` or `'` quotes, unescaping nothing. So
+  `title: "Auto-build: a build session builds every task"` imports as
+  `Auto-build: a build session builds every task`.
+
+### Evidence lines in version 2
+
+`## Evidence` gains up to two kinds of line. In order, its lines are:
+
+```text
+- Change: <change_summary>
+- Component: <component>
+- Same edit, also in: `<path>`
+- Accepted on: <accepted_on>
+- Reviewed on: <reviewed_on>
+- Task: `<task_ref>`
+- Evidence: `<entry>`
+- Evidence schema: `<name>` <version>
+- Reviewed by (the record's claim, not an approval): <reviewed_by>
+```
+
+There is one `Same edit, also in:` line per `harness_copies` entry, in
+record order, and none when the key is absent; the `Reviewed on:` line is
+there only when `reviewed_on` is given. The other lines are version 1's.
+
+### Older edits in version 2
+
+Version 1's [Older records](#older-records) compare one date. A version 2
+record has two, the page date and `accepted_on`, so an update by a version
+2 record has two checks. Version 1's checks of the live `last_reviewed`
+come first and are unchanged: when it is missing or not a `YYYY-MM-DD`
+calendar date, the update is refused (exit 4). Then the update is refused
+(exit 4), naming each check that fails, when:
+
+1. **The page date is earlier than the live `last_reviewed`.** The message
+   is "the page was last reviewed on <live date>, after this record's page
+   date <date>". A record without `reviewed_on` gets version 1's message
+   instead, "the page was last reviewed on <live date>, after this edit was
+   accepted on <accepted_on>". The remedy is version 1's and also names
+   `reviewed_on`: "check the edit against the current page and, if it still
+   applies, accept it again with a new date, or give the date of that check
+   as `reviewed_on`".
+2. **`accepted_on` is earlier than the live page's acceptance date.** The
+   message is "the live guidance was accepted on <live date>, after this
+   edit was accepted on <accepted_on>", with version 1's remedy. The live
+   acceptance date is the first line of the form
+   `- Accepted on: YYYY-MM-DD` in the live page's `## Evidence` section,
+   with both the heading and the line read outside fenced code (a `steps`
+   block may show an example page). When there is no such line, it is the
+   live `last_reviewed`: a page version 1 wrote carries both as one date.
+
+So a re-review of the same edit, with the same `accepted_on` and a later
+`reviewed_on`, updates the page, even after a curator moved its
+`last_reviewed` forward, as long as `reviewed_on` is not earlier than that
+date. A record whose `reviewed_on` is today but whose edit was accepted
+before the live guidance is refused by the second check: without it, an
+older edit marked reviewed today would replace newer guidance. The same date
+is not older, in either check, and pending proposals are not consulted, as
+in version 1.
+
+A version 1 record keeps version 1's one check, on `accepted_on`, with its
+message.
+
+### The revisit line
+
+`revisit_when` is rendered as the last line of `## Verification`, after the
+`verification` block and a blank line:
+
+```text
+## Verification
+
+<verification>
+
+Revisit when: <revisit_when>
+```
+
+`findings` reads it: `revisions.revisit_when` takes the first body line,
+outside fenced code, whose text after optional leading whitespace and a list
+marker starts with `Revisit when:`, and each `source-revision-changed`
+finding of the page quotes it. It reads only the first such line, and the
+three blocks come before the rendered one, so a version 2 record that gives
+`revisit_when` is refused (exit 4) when any of `when_to_use`, `steps` or
+`verification` has a line that, after optional leading whitespace and a
+list marker, starts with `Revisit when:` outside fenced code. The refusal
+names the field and the line number inside it.
+
+A version 1 record has no `revisit_when` key and is still read as before: it
+carries the line inside one of its blocks, usually as the last line of
+`verification`, and `findings` reads the first such line on the page. A
+version 2 record that does not give the key may do the same.
+
+### Unsafe text in version 2
+
+The version 1 rules and [their table](#unsafe-text) apply. For the version 2
+values:
+
+| Field | Where it is rendered | Unsafe text | Choice and reason |
+|---|---|---|---|
+| `title`, quoted | a double-quoted YAML scalar, the H1 line, the index link text | as in version 1, apart from `: `, ` #` and a final `:`; a `"` (it ends the scalar); a final `'` (`api._page_title` drops it); a `\` (an escape to a YAML reader) | **refuse**: `\` by rule T, `"` and a final `'` by the quoting rule. Escaping is not used, because `yaml_lite.unquote` and memkernel's parser unescape nothing |
+| `harness_copies` | inside a code span in `## Evidence` | a backtick, spaces, a line break | none: rule P excludes them |
+| `reviewed_on` | `last_reviewed` in the frontmatter, `## Evidence` | none: its pattern admits no space, line break or Markdown syntax | nothing to escape |
+| `revisit_when` | after the fixed prefix `Revisit when: `, as the last line of `## Verification` | a line break or control character | **refuse** (rule S). On one line after that prefix the text cannot start a heading, a fence, an HTML block or front matter; a link in it is checked by lint before the proposal exists (exit 9) |
+
+The page still has exactly the five H2 headings of version 1, in their
+order.
+
+### Example, version 2
+
+The version 1 example as a version 2 record: a title with `: `, the skill's
+shared file and two adapter copies, a review two days after the acceptance,
+and a revisit line. As in version 1, its `related` entry must name a page
+that exists in the wiki, or lint refuses the proposal (exit 9).
+
+```json
+{
+  "harness_edit_version": 2,
+  "component": "skill",
+  "decision": "accepted",
+  "slug": "release-notes-skill",
+  "title": "Release notes: check the tag first",
+  "accepted_on": "2026-12-14",
+  "reviewed_on": "2026-12-16",
+  "change_summary": "Check the tag before drafting release notes.",
+  "when_to_use": "When a release tag exists and its notes are not written yet.",
+  "steps": "1. Run `git tag --list`.\n2. Draft the notes from the CHANGELOG section of that tag.",
+  "verification": "The notes name the tag and every entry of its section.",
+  "revisit_when": "the release process stops tagging releases.",
+  "related": ["concepts/release-tags.md"],
+  "harness_file": {"path": "shared/skills/release-notes/SKILL.md", "sha": "0123abc"},
+  "harness_copies": [".claude/skills/release-notes/SKILL.md", ".codex/skills/release-notes/SKILL.md"],
+  "task_ref": {"issue": "example-org/harness#12"},
+  "evidence": [
+    {"pr": "example-org/harness#14"},
+    {"url": "https://example.com/harness/runs/12", "retrieved": "2026-12-16"},
+    "contrast:report-12"
+  ],
+  "evidence_schemas": {"contrast": "1"},
+  "reviewed_by": "maintainer"
+}
+```
+
+It renders this page; the `page_id` is the live page's on an update and a
+fresh one on a create:
+
+```markdown
+---
+page_type: workflow
+slug: release-notes-skill
+title: "Release notes: check the tag first"
+status: stable
+last_reviewed: 2026-12-16
+sources:
+  - path: shared/skills/release-notes/SKILL.md
+    sha: 0123abc
+  - issue: example-org/harness#12
+  - pr: example-org/harness#14
+  - url: https://example.com/harness/runs/12
+    retrieved: 2026-12-16
+page_id: pg-0123456789abcdef0123456789abcdef
+---
+
+# Release notes: check the tag first
+
+## When to use this
+
+When a release tag exists and its notes are not written yet.
+
+## Steps
+
+1. Run `git tag --list`.
+2. Draft the notes from the CHANGELOG section of that tag.
+
+## Verification
+
+The notes name the tag and every entry of its section.
+
+Revisit when: the release process stops tagging releases.
+
+## Related
+
+- [concepts/release-tags.md](../concepts/release-tags.md)
+
+## Evidence
+
+- Change: Check the tag before drafting release notes.
+- Component: skill
+- Same edit, also in: `.claude/skills/release-notes/SKILL.md`
+- Same edit, also in: `.codex/skills/release-notes/SKILL.md`
+- Accepted on: 2026-12-14
+- Reviewed on: 2026-12-16
+- Task: `issue: example-org/harness#12`
+- Evidence: `pr: example-org/harness#14`
+- Evidence: `url: https://example.com/harness/runs/12 (retrieved 2026-12-16)`
+- Evidence: `contrast:report-12`
+- Evidence schema: `contrast` 1
+- Reviewed by (the record's claim, not an approval): maintainer
+```
+
+The copies are in `## Evidence` and not in `sources:`, the title is quoted
+in the frontmatter only, and `last_reviewed` is `reviewed_on`.
 
 ## From record to approved page
 
