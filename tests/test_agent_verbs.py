@@ -385,6 +385,20 @@ class TestFind(_Workspace):
         payload = json.loads(self.cli("find", "retry backoff", "--json").stdout)
         self.assertEqual(payload["pages"][0]["path"], "decisions/retry-backoff.md")
 
+    def test_a_title_keeps_its_quote_characters_unless_they_are_a_pair(self) -> None:
+        """Issue 213: only one pair of matching quotes is removed from a title."""
+        for raw, shown in (
+            ("Rule of the owners'", "Rule of the owners'"),
+            ('Say "hi"', 'Say "hi"'),
+            ("'Tis the season", "'Tis the season"),
+            ('"Quoted: title"', "Quoted: title"),
+            ("'It''s quoted'", "It's quoted"),
+        ):
+            with self.subTest(raw=raw):
+                text = DECISION.replace("title: Retry backoff", f"title: {raw}")
+                (self.paths.wiki_dir / "decisions" / "retry-backoff.md").write_text(text, encoding="utf-8")
+                self.assertEqual(api.find("retry backoff cap", self.paths).pages[0].title, shown)
+
     def test_missing_index_is_an_error_pointing_at_init(self) -> None:
         (self.paths.wiki_dir / "index.md").unlink()
         result = self.cli("find", "retry backoff")
