@@ -16,3 +16,7 @@ To resume: append a line 'approved-by: <name> <date>' below, then run:
 <!-- checkpoint-after-phase: 1 -->
 
 approved-by: gosha70 2026-12-25 (signed off phase 1 directly in the builder session; the external review of 7dbaafd follows)
+
+### Phase 2 complete — US2: The reader, the render and their tests (2026-12-25T04:35:45Z)
+Review: PASS (see specs/wiki-studio-harness-record-v2-203/collaboration/build-review-phase-2.md).
+Tasks: every file the task rows name was changed.
