@@ -195,8 +195,12 @@ is one, is stated here by the owner. The open ends that already exist:
 - **A Kiro host run.** Claude Code has recorded host runs for 0.8.0 and
   0.11.0 (`conformance/runs/`); Kiro is documented and has none
   ([issue 199](https://github.com/gosha70/wiki-studio/issues/199)).
-- **The harness-edit record is provisional** until a real accepted edit has
-  used it ([issue 203](https://github.com/gosha70/wiki-studio/issues/203)).
+- **The harness-edit record, version 2, is not released.** A real accepted
+  edit has used the record: code-copilot-team PR 614's skill change, landed
+  as a page with code-copilot-team PR 635 on 2026-12-24. What it found is
+  version 2, which the package reads beside version 1 but no release
+  carries yet
+  ([issue 203](https://github.com/gosha70/wiki-studio/issues/203)).
 - **Adoption downstream.** code-copilot-team moved to 0.11.0 on 2026-12-23
   (gosha70/code-copilot-team#620, closed). memkernel's check against 0.11.0
   is open:

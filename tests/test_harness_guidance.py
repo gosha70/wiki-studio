@@ -1021,6 +1021,7 @@ class TestCommandLine(GuidanceCase):
 
 FIXED_PAGE_ID = "pg-0123456789abcdef0123456789abcdef"
 V1_SECTION = "## The accepted-edit record, version 1"
+V2_EXAMPLE = "### Example, version 2"
 
 # FR-008: the pages version 1 records rendered at the run base (e6490a6), byte for byte. FULL_PAGE above is the
 # render of full_record() at that commit (case 1 asserts it); these are the minimal record's and the guide example's.
@@ -1209,6 +1210,16 @@ def guide_v1_example() -> dict[str, Any]:
     assert match is not None
     data: dict[str, Any] = json.loads(match.group(1))
     return data
+
+
+def guide_v2_example() -> tuple[dict[str, Any], str]:
+    """The version 2 section's example record and the page shown beside it, as the guide shows them."""
+    section = GUIDE.read_text(encoding="utf-8").split(V2_EXAMPLE, 1)[1]
+    record_match = re.search(r"```json\n(.*?)\n```", section, re.DOTALL)
+    page_match = re.search(r"```markdown\n(.*?)^```$", section, re.DOTALL | re.MULTILINE)
+    assert record_match is not None and page_match is not None
+    data: dict[str, Any] = json.loads(record_match.group(1))
+    return data, page_match.group(1)
 
 
 def frontmatter_lines(page: str) -> list[str]:
@@ -1594,6 +1605,16 @@ class TestGuideExample(GuidanceCase):
         assert match is not None
         edit = harness_guidance.read_record(json.loads(match.group(1)), self.paths)
         self.assertEqual(edit.page_path, "workflows/release-notes-skill.md")
+
+    def test_the_version_2_example_renders_the_page_the_guide_shows(self) -> None:
+        """FR-014: the version 2 example uses every version 2 key and renders the page shown beside it."""
+        data, page = guide_v2_example()
+        self.assertLessEqual({"harness_copies", "reviewed_on", "revisit_when"}, data.keys())
+        edit = harness_guidance.read_record(data, self.paths)
+        self.assertEqual((edit.version, edit.page_path), (2, "workflows/release-notes-skill.md"))
+        page_id = next(line for line in frontmatter_lines(page) if line.startswith("page_id:")).split(": ", 1)[1]
+        self.assertTrue(is_page_id(page_id))
+        self.assertEqual(harness_guidance.render_page(edit, page_id), page)
 
 
 class TestInvariants(unittest.TestCase):

@@ -768,7 +768,8 @@ const RECIPES = [
       Wiki Studio renders a <code>workflows/&lt;slug&gt;.md</code> page that cites the edited file, the task and the
       evidence, lints it and writes a proposal. It never promotes, never approves and calls no model.</p>
       ${pre('wiki-studio propose --harness-edit record.json')}
-      <p>The record format is provisional. The format, the review steps and the rollback procedure:
+      <p>Versions 1 and 2 of the record are read; a real accepted edit has used it. The format, the review steps and
+      the rollback procedure:
       <code>docs/harness-guidance.md</code>.</p>` },
   { t: 'A wiki in CI', who: ['cli', 'wiki'], d: `<p>Fail the build on a structural violation or a health finding:</p>
       ${pre('pip install wiki-studio\nwiki-studio lint --health --strict')}

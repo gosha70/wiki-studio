@@ -6,6 +6,31 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The accepted-edit record, version 2 (issue 203). Version 1 was tried on
+  a real accepted edit, code-copilot-team PR 614's skill change, and its
+  page landed with code-copilot-team PR 635; that use found four things
+  version 1 cannot say. Version 2 adds them, and the guide
+  (`docs/harness-guidance.md`) no longer calls the record provisional:
+  - a title with `: `, ` #` or a final `:` is allowed and written as a
+    double-quoted `title:` (refused when it also holds `"` or ends with
+    `'`);
+  - `harness_copies`, the same edit's other files (an adapter's copy of a
+    shared skill), listed in `## Evidence` but not in `sources:`, so
+    `findings` checks `harness_file` alone;
+  - `reviewed_on`, the page's `last_reviewed` when given; an update is
+    refused when this page date is earlier than the live `last_reviewed`,
+    or when `accepted_on` is earlier than the live page's `Accepted on:`
+    date;
+  - `revisit_when`, rendered as the last line of `## Verification`, which
+    `findings` quotes; a record that gives it is refused when one of its
+    blocks already has a `Revisit when:` line.
+
+  `api.propose_guidance` and `propose --harness-edit` read both versions.
+  No new exit code, page type, frontmatter key, CLI flag or MCP tool, and
+  the `index.md` and `log.md` lines are version 1's.
+
 ### Changed
 
 - `wiki-studio promote` prints the same count in its dry run and its real
@@ -57,6 +82,18 @@ uses [Semantic Versioning](https://semver.org/).
   `receipt_dirs` a bridge needs.
 - `docs/compatibility.md`: the MCP adapter table gains the 0.11.0 rows (the
   `mcp-min` and `mcp-latest` jobs of the run on the tagged commit).
+
+### Upgrade notes
+
+- **Writers of accepted-edit records:** version 1 records keep working
+  unchanged. They are read by the version 1 rules and render the same page,
+  `index.md` line and `log.md` line byte for byte, so a page they published
+  still reads `up_to_date` when the record is sent again. A version 2 key
+  in a version 1 record is still refused (exit 4).
+- **Hosts that read `info`:** `formats.harness_edit` is now 2, the highest
+  record version the package reads (it was 1). A host that checks it for
+  equality with 1 before sending a version 1 record should accept any
+  value of at least 1.
 
 ## [0.11.0] — 2026-12-23
 

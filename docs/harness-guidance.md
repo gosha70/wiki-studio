@@ -7,9 +7,13 @@ edit into a reviewed `workflow` page of the wiki.
 ## The accepted-edit record, version 1
 
 The record is wiki-studio's input. Whatever accepts a harness edit writes
-it; wiki-studio reads it and drafts a proposal from it. The format is
-provisional: it ships from 0.11.0, but it may still change, in a new record
-version, until a real accepted edit has used it. It is not a proposal for the
+it; wiki-studio reads it and drafts a proposal from it. Version 1 ships from
+0.11.0. Its first real use was code-copilot-team PR 614's change to its
+`auto-build-loop` skill: the page was proposed, promoted and linted, and
+landed in that repository's wiki with code-copilot-team PR 635 on
+2026-12-24. What that use found is
+[version 2](#the-accepted-edit-record-version-2); the package reads versions
+1 and 2, and a version 1 record keeps working unchanged. It is not a proposal for the
 shared patch schema of the harness epic, which does not exist yet. When that
 schema exists, it gets its own reader here (see the mapping below).
 
@@ -353,7 +357,8 @@ code that reads it. The package reads versions 1 and 2
 
 Version 1 was tried on a real accepted edit on 2026-12-24: code-copilot-team
 PR 614's change to its `auto-build-loop` skill. Propose, promote and lint
-worked, and the page was opened for review as code-copilot-team PR 635. The
+worked, and the page was opened for review as code-copilot-team PR 635,
+which landed it the same day. The
 trial, recorded on issue 203 that day, found four things version 1 cannot
 say. Version 2 adds exactly these:
 
@@ -568,6 +573,101 @@ values:
 
 The page still has exactly the five H2 headings of version 1, in their
 order.
+
+### Example, version 2
+
+The version 1 example as a version 2 record: a title with `: `, the skill's
+shared file and two adapter copies, a review two days after the acceptance,
+and a revisit line. As in version 1, its `related` entry must name a page
+that exists in the wiki, or lint refuses the proposal (exit 9).
+
+```json
+{
+  "harness_edit_version": 2,
+  "component": "skill",
+  "decision": "accepted",
+  "slug": "release-notes-skill",
+  "title": "Release notes: check the tag first",
+  "accepted_on": "2026-12-14",
+  "reviewed_on": "2026-12-16",
+  "change_summary": "Check the tag before drafting release notes.",
+  "when_to_use": "When a release tag exists and its notes are not written yet.",
+  "steps": "1. Run `git tag --list`.\n2. Draft the notes from the CHANGELOG section of that tag.",
+  "verification": "The notes name the tag and every entry of its section.",
+  "revisit_when": "the release process stops tagging releases.",
+  "related": ["concepts/release-tags.md"],
+  "harness_file": {"path": "shared/skills/release-notes/SKILL.md", "sha": "0123abc"},
+  "harness_copies": [".claude/skills/release-notes/SKILL.md", ".codex/skills/release-notes/SKILL.md"],
+  "task_ref": {"issue": "example-org/harness#12"},
+  "evidence": [
+    {"pr": "example-org/harness#14"},
+    {"url": "https://example.com/harness/runs/12", "retrieved": "2026-12-16"},
+    "contrast:report-12"
+  ],
+  "evidence_schemas": {"contrast": "1"},
+  "reviewed_by": "maintainer"
+}
+```
+
+It renders this page; the `page_id` is the live page's on an update and a
+fresh one on a create:
+
+```markdown
+---
+page_type: workflow
+slug: release-notes-skill
+title: "Release notes: check the tag first"
+status: stable
+last_reviewed: 2026-12-16
+sources:
+  - path: shared/skills/release-notes/SKILL.md
+    sha: 0123abc
+  - issue: example-org/harness#12
+  - pr: example-org/harness#14
+  - url: https://example.com/harness/runs/12
+    retrieved: 2026-12-16
+page_id: pg-0123456789abcdef0123456789abcdef
+---
+
+# Release notes: check the tag first
+
+## When to use this
+
+When a release tag exists and its notes are not written yet.
+
+## Steps
+
+1. Run `git tag --list`.
+2. Draft the notes from the CHANGELOG section of that tag.
+
+## Verification
+
+The notes name the tag and every entry of its section.
+
+Revisit when: the release process stops tagging releases.
+
+## Related
+
+- [concepts/release-tags.md](../concepts/release-tags.md)
+
+## Evidence
+
+- Change: Check the tag before drafting release notes.
+- Component: skill
+- Same edit, also in: `.claude/skills/release-notes/SKILL.md`
+- Same edit, also in: `.codex/skills/release-notes/SKILL.md`
+- Accepted on: 2026-12-14
+- Reviewed on: 2026-12-16
+- Task: `issue: example-org/harness#12`
+- Evidence: `pr: example-org/harness#14`
+- Evidence: `url: https://example.com/harness/runs/12 (retrieved 2026-12-16)`
+- Evidence: `contrast:report-12`
+- Evidence schema: `contrast` 1
+- Reviewed by (the record's claim, not an approval): maintainer
+```
+
+The copies are in `## Evidence` and not in `sources:`, the title is quoted
+in the frontmatter only, and `last_reviewed` is `reviewed_on`.
 
 ## From record to approved page
 
