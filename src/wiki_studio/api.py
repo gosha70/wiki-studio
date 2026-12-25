@@ -862,7 +862,7 @@ def propose_guidance(
     *,
     by: str | None = None,
 ) -> GuidanceResult:
-    """Turn one accepted harness edit (the record of ``docs/harness-guidance.md``, version 1) into a proposal.
+    """Turn one accepted harness edit (the record of ``docs/harness-guidance.md``, version 1 or 2) into a proposal.
 
     The record (a file path, taken as given, or a mapping) is read and
     checked; the page ``workflows/<slug>.md`` is read once with

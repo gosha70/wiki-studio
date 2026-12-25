@@ -346,9 +346,8 @@ name a page that exists in the wiki, or lint refuses the proposal (exit 9).
 ## The accepted-edit record, version 2
 
 This section is the contract for version 2, written and reviewed before the
-code that reads it. Until that reader is built, this package reads version 1
-only: a record with `harness_edit_version` 2 is refused (exit 4) as a version
-it does not read, and `info` reports `formats.harness_edit: 1`.
+code that reads it. The package reads versions 1 and 2
+([The versions read](#the-versions-read)).
 
 ### What changed and why
 

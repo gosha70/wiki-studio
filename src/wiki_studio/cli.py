@@ -559,7 +559,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "The first line of output is the proposal directory. Each new page's most similar existing pages "
         f"of its type are printed to stderr as 'similar:' lines, a hint only ({ENV_SIMILAR_PAGES}=off turns "
         "them off). --harness-edit FILE instead proposes the workflows/<slug>.md guidance page of one accepted "
-        "harness edit (the record of docs/harness-guidance.md, version 1): it never promotes or approves, "
+        "harness edit (the record of docs/harness-guidance.md, version 1 or 2): it never promotes or approves, "
         "calls no model, and refuses --promote, --name and --rationale (exit 4); the state (proposed, "
         "already_proposed, up_to_date) goes to stderr as 'harness-edit: <state> <page>'."
     )
@@ -571,7 +571,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         dest="harness_edit",
         metavar="FILE",
         type=Path,
-        help="An accepted harness-edit record (JSON, version 1): propose its workflow guidance page.",
+        help="An accepted harness-edit record (JSON, version 1 or 2): propose its workflow guidance page.",
     )
     p_propose.add_argument("--name", help="Proposal directory name (default: <date>-<time>-<from-dir-name>, unique).")
     p_propose.add_argument("--rationale", default=None, help="Why, recorded in plan.json and the audit archive.")

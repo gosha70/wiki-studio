@@ -35,10 +35,10 @@ from unittest.mock import patch
 from tests.conftest import run_cli
 from tests.test_approve import ApprovalCase
 from tests.test_revisions import commit_file, make_repo
-from wiki_studio import api, cli, harness_guidance, promoter, revisions
+from wiki_studio import api, cli, contract, discovery, harness_guidance, lint, promoter, review, revisions, yaml_lite
 from wiki_studio.errors import BackendNotFoundError, IngestError
 from wiki_studio.findings import KIND_SOURCE_REVISION_CHANGED
-from wiki_studio.proposal import is_page_id
+from wiki_studio.proposal import PageEdit, is_page_id
 from wiki_studio.review import STATE_APPROVED
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -497,9 +497,9 @@ class TestReviewQuestions(GuidanceCase):
         for key in harness_guidance.REQUIRED_RECORD_KEYS:
             with self.subTest(missing=key):
                 self.refused(4, record(**{key: None}), f"\n  {key}: missing")
-        message = self.refused(4, record(harness_edit_version=2), "harness_edit_version")
-        self.assertIn("2", message)
-        self.assertIn("reads 1", message)
+        message = self.refused(4, record(harness_edit_version=3), "harness_edit_version")
+        self.assertIn("3", message)
+        self.assertIn("reads 1, 2", message)
         null_title = record()
         null_title["title"] = None
         self.refused(4, null_title, "\n  title: ")
@@ -1017,6 +1017,571 @@ class TestCommandLine(GuidanceCase):
         self.assertEqual(proposer, {"name": "harness", "source": "flag"})
 
 
+# ── version 2 (issue 203) ─────────────────────────────────────
+
+FIXED_PAGE_ID = "pg-0123456789abcdef0123456789abcdef"
+V1_SECTION = "## The accepted-edit record, version 1"
+
+# FR-008: the pages version 1 records rendered at the run base (e6490a6), byte for byte. FULL_PAGE above is the
+# render of full_record() at that commit (case 1 asserts it); these are the minimal record's and the guide example's.
+MINIMAL_PAGE = """---
+page_type: workflow
+slug: retry-skill
+title: Retry skill
+status: stable
+last_reviewed: 2026-12-10
+sources:
+  - path: skills/retry/SKILL.md
+    sha: 0123abc
+  - issue: 12
+  - pr: example-org/harness#14
+page_id: <page_id>
+---
+
+# Retry skill
+
+## When to use this
+
+When a call to the build service fails with a timeout.
+
+## Steps
+
+1. Wait `RETRY_DELAY` for 30 s.
+2. Retry the call once.
+
+## Verification
+
+The second call succeeds or the error names the service.
+
+## Related
+
+- None.
+
+## Evidence
+
+- Change: Wait before retrying a failed call.
+- Component: skill
+- Accepted on: 2026-12-10
+- Task: `issue: 12`
+- Evidence: `pr: example-org/harness#14`
+- Evidence: `contrast:report-12`
+"""
+GUIDE_EXAMPLE_PAGE = """---
+page_type: workflow
+slug: release-notes-skill
+title: Release notes skill
+status: stable
+last_reviewed: 2026-12-14
+sources:
+  - path: .claude/skills/release-notes/SKILL.md
+    sha: 0123abc
+  - issue: example-org/harness#12
+  - pr: example-org/harness#14
+  - url: https://example.com/harness/runs/12
+    retrieved: 2026-12-14
+page_id: <page_id>
+---
+
+# Release notes skill
+
+## When to use this
+
+When a release tag exists and its notes are not written yet.
+
+## Steps
+
+1. Run `git tag --list`.
+2. Draft the notes from the CHANGELOG section of that tag.
+
+## Verification
+
+The notes name the tag and every entry of its section.
+
+## Related
+
+- [concepts/release-tags.md](../concepts/release-tags.md)
+
+## Evidence
+
+- Change: Check the tag before drafting release notes.
+- Component: skill
+- Accepted on: 2026-12-14
+- Task: `issue: example-org/harness#12`
+- Evidence: `pr: example-org/harness#14`
+- Evidence: `url: https://example.com/harness/runs/12 (retrieved 2026-12-14)`
+- Evidence: `contrast:report-12`
+- Evidence schema: `contrast` 1
+- Reviewed by (the record's claim, not an approval): maintainer
+"""
+MINIMAL_WHEN = "When a call to the build service fails with a timeout."
+MINIMAL_STEPS = "1. Wait `RETRY_DELAY` for 30 s.\n2. Retry the call once."
+MINIMAL_INDEX_LINE = f"- [Retry skill]({PAGE})"
+MINIMAL_LOG_LINE = "- 2026-12-10 — create retry-skill (workflow): accepted harness edit (skill)"
+
+V2_TITLE = "Retry skill: wait, then retry #1"
+V2_COPIES = ["adapters/claude/skills/retry/SKILL.md", "adapters/codex/skills/retry/SKILL.md"]
+V2_REVISIT = "the retry skill changes its delay."
+FULL_V2_PAGE = """---
+page_type: workflow
+slug: retry-skill
+title: "Retry skill: wait, then retry #1"
+status: stable
+last_reviewed: 2026-12-12
+sources:
+  - path: skills/retry/SKILL.md
+    sha: 0123abc
+  - issue: 12
+  - pr: example-org/harness#14
+  - url: https://example.com/runs/12
+    retrieved: 2026-12-09
+  - path: skills/retry/test_retry.py
+    sha: 4567def
+page_id: <page_id>
+---
+
+# Retry skill: wait, then retry #1
+
+## When to use this
+
+When a call to the build service fails with a timeout.
+
+## Steps
+
+1. Wait `RETRY_DELAY` for 30 s.
+2. Retry the call once.
+
+## Verification
+
+The second call succeeds or the error names the service.
+
+Revisit when: the retry skill changes its delay.
+
+## Related
+
+- [decisions/retry-policy.md](../decisions/retry-policy.md)
+
+## Evidence
+
+- Change: Wait before retrying a failed call.
+- Component: skill
+- Same edit, also in: `adapters/claude/skills/retry/SKILL.md`
+- Same edit, also in: `adapters/codex/skills/retry/SKILL.md`
+- Accepted on: 2026-12-10
+- Reviewed on: 2026-12-12
+- Task: `issue: 12`
+- Evidence: `pr: example-org/harness#14`
+- Evidence: `url: https://example.com/runs/12 (retrieved 2026-12-09)`
+- Evidence: `path: skills/retry/test_retry.py at 4567def`
+- Evidence: `contrast:report-12`
+- Evidence schema: `contrast` 1
+- Reviewed by (the record's claim, not an approval): maintainer
+"""
+# Version 2 titles written quoted: with ': ', with ' #', with a final ':', with an inner "'", at the length limit.
+QUOTED_TITLES = (V2_TITLE, "Retry: skill", "Retry #1", "Retry:", "Retry: the skill's step", "T: " + "t" * 117)
+PLAIN_V2_TITLES = ("Retry skill", 'Say "hi" first', "Retry:skill", "Retry#1")
+V2_REVIEW_REMEDY = "or give the date of that check as `reviewed_on`"
+# A steps block that shows an example page in a fence: its Evidence line is not the live page's acceptance date.
+STEPS_WITH_EXAMPLE = "1. Write the page.\n\n```markdown\n## Evidence\n\n- Accepted on: 2026-12-30\n```"
+
+
+def record_v2(**changes: Any) -> dict[str, Any]:
+    """The minimal record as version 2; a change of None removes the key."""
+    return record(harness_edit_version=2, **changes)
+
+
+def full_record_v2(**changes: Any) -> dict[str, Any]:
+    """The full record as version 2 with every version 2 key and a quoted title."""
+    base = full_record(
+        harness_edit_version=2,
+        title=V2_TITLE,
+        harness_copies=list(V2_COPIES),
+        reviewed_on="2026-12-12",
+        revisit_when=V2_REVISIT,
+    )
+    base.update(changes)
+    return base
+
+
+def guide_v1_example() -> dict[str, Any]:
+    """The version 1 section's example record, as the guide shows it."""
+    section = GUIDE.read_text(encoding="utf-8").split(V1_SECTION, 1)[1]
+    match = re.search(r"```json\n(.*?)\n```", section, re.DOTALL)
+    assert match is not None
+    data: dict[str, Any] = json.loads(match.group(1))
+    return data
+
+
+def frontmatter_lines(page: str) -> list[str]:
+    """The lines between the frontmatter markers."""
+    return page.split("\n---\n", 1)[0].split("\n")[1:]
+
+
+def raw_title(page: str) -> str:
+    """The ``title:`` value as written, quotes included."""
+    line = next(line for line in frontmatter_lines(page) if line.startswith("title:"))
+    return line[len("title:") :].strip()
+
+
+class TestVersion1Frozen(GuidanceCase):
+    """FR-008: every version 1 record renders the page, index line and log line it rendered at the run base."""
+
+    def frozen(self) -> dict[str, tuple[dict[str, Any], str]]:
+        tool = MINIMAL_PAGE.replace("- Component: skill\n", "- Component: tool_guidance\n")
+        structure = MINIMAL_PAGE.replace(MINIMAL_WHEN, ACCEPTED_WHEN).replace(MINIMAL_STEPS, ACCEPTED_STEPS)
+        return {
+            "minimal": (record(), MINIMAL_PAGE),
+            "tool_guidance": (record(component="tool_guidance"), tool),
+            "full": (full_record(), FULL_PAGE),
+            "accepted structure": (record(when_to_use=ACCEPTED_WHEN, steps=ACCEPTED_STEPS), structure),
+            "guide example": (guide_v1_example(), GUIDE_EXAMPLE_PAGE),
+        }
+
+    def test_each_version_1_page_is_the_base_render(self) -> None:
+        for name, (data, frozen) in self.frozen().items():
+            with self.subTest(record=name):
+                edit = harness_guidance.read_record(data, self.paths)
+                self.assertEqual(edit.version, 1)
+                page = harness_guidance.render_page(edit, FIXED_PAGE_ID)
+                expected = frozen.replace(PAGE_ID_PLACEHOLDER, FIXED_PAGE_ID)
+                self.assertEqual(page, expected)
+                live = harness_guidance.LivePage(expected, hashlib.sha256(expected.encode("utf-8")).hexdigest())
+                self.assertTrue(harness_guidance.plan_guidance(edit, live).up_to_date)
+
+    def test_the_index_and_log_lines_are_the_base_lines(self) -> None:
+        plan = harness_guidance.plan_guidance(harness_guidance.read_record(record(), self.paths), None)
+        self.assertEqual([edit.new_content for edit in plan.edits[1:]], [MINIMAL_INDEX_LINE, MINIMAL_LOG_LINE])
+
+    def test_a_page_promoted_before_version_2_is_up_to_date(self) -> None:
+        """The base render, promoted as an ordinary create, reads up_to_date when its record is sent again."""
+        frozen = MINIMAL_PAGE.replace(PAGE_ID_PLACEHOLDER, FIXED_PAGE_ID)
+        edits = [
+            PageEdit(PAGE, "create", frozen, "the base render"),
+            PageEdit("index.md", "append-index", MINIMAL_INDEX_LINE, "index it"),
+        ]
+        api.promote(api.propose(edits, self.paths, name="before-version-2"), self.paths)
+        self.assertEqual(self.live(), frozen)
+        before = self.snapshot()
+        self.assertEqual(self.guidance(record()), harness_guidance.GuidanceResult("up_to_date", None, PAGE, None, ()))
+        self.assertEqual(self.snapshot(), before)
+
+
+class TestVersion2Reader(GuidanceCase):
+    """FR-001 to FR-005 and FR-009: each new rule accepted and refused, refusals in record order."""
+
+    def test_the_versions_read(self) -> None:
+        self.assertEqual(harness_guidance.READ_VERSIONS, (1, 2))
+        self.assertEqual(max(harness_guidance.READ_VERSIONS), contract.HARNESS_EDIT_FORMAT_VERSION)
+        self.assertEqual(api.info(self.paths).formats["harness_edit"], 2)
+        self.assertEqual(harness_guidance.read_record(record_v2(), self.paths).version, 2)
+        for version in (0, 3):
+            with self.subTest(version=version):
+                message = self.refused(4, record(harness_edit_version=version), "\n  harness_edit_version: ")
+                self.assertIn("it reads 1, 2", message)
+
+    def test_a_version_1_record_refuses_the_version_2_keys(self) -> None:
+        for key, value in (
+            ("harness_copies", list(V2_COPIES)),
+            ("reviewed_on", "2026-12-12"),
+            ("revisit_when", V2_REVISIT),
+        ):
+            with self.subTest(key=key):
+                self.refused(4, record(**{key: value}), f"\n  {key}: not a key of version 1")
+        self.refused(4, record_v2(extra=1), "\n  extra: not a key of version 2")
+        self.refused(4, record(harness_edit_version=3, reviewed_on="2026-12-12"), "\n  reviewed_on: not a key of")
+
+    def test_a_version_2_record_without_its_keys_renders_the_version_1_page(self) -> None:
+        for v1, v2 in ((record(), record_v2()), (full_record(), full_record(harness_edit_version=2))):
+            with self.subTest(slug=v1["slug"], keys=len(v1)):
+                pages = [
+                    harness_guidance.render_page(harness_guidance.read_record(data, self.paths), FIXED_PAGE_ID)
+                    for data in (v1, v2)
+                ]
+                self.assertEqual(pages[0], pages[1])
+
+    def test_version_2_titles(self) -> None:
+        for title in QUOTED_TITLES:
+            with self.subTest(quoted=title):
+                edit = harness_guidance.read_record(record_v2(title=title), self.paths)
+                page = harness_guidance.render_page(edit, FIXED_PAGE_ID)
+                self.assertEqual(raw_title(page), f'"{title}"')
+                self.assertIn(f"\n# {title}\n", page)
+            with self.subTest(version_1=title):
+                self.refused(4, record(title=title), "\n  title: rule T")
+        for title in PLAIN_V2_TITLES:
+            with self.subTest(plain=title):
+                page = harness_guidance.render_page(
+                    harness_guidance.read_record(record_v2(title=title), self.paths), FIXED_PAGE_ID
+                )
+                self.assertEqual(raw_title(page), title)
+        refused = {
+            'Retry: say "hi"': "'\"'",
+            "Retry: the skills'": "end with",
+            "Retry #1'": "end with",
+            "Retry: [x]": "'['",
+            "Retry: a\\b": "'\\\\'",
+            "-Retry: x": "first character",
+            "Retry\n: x": "rule S",
+            "T: " + "t" * 118: "1-120",
+        }
+        for title, part in refused.items():
+            with self.subTest(refused=title):
+                self.refused(4, record_v2(title=title), "\n  title: ", part)
+
+    def test_harness_copies(self) -> None:
+        sixteen = [f"adapters/a{i}/SKILL.md" for i in range(16)]
+        for copies in (V2_COPIES[:1], sixteen, [".claude/skills/retry/SKILL.md"]):
+            with self.subTest(accepted=len(copies)):
+                edit = harness_guidance.read_record(record_v2(harness_copies=copies), self.paths)
+                self.assertEqual(edit.harness_copies, tuple(copies))
+        path_evidence = [{"pr": 1}, {"path": "skills/retry/test_retry.py", "sha": "4567def"}]
+        refusals: list[tuple[dict[str, Any], str, str]] = [
+            ({"harness_copies": []}, "harness_copies", "1-16 entries"),
+            ({"harness_copies": "a.md"}, "harness_copies", "array"),
+            ({"harness_copies": [*sixteen, "adapters/x/SKILL.md"]}, "harness_copies", "got 17"),
+            ({"harness_copies": [1]}, "harness_copies[0]", "rule P"),
+            ({"harness_copies": ["/abs/SKILL.md"]}, "harness_copies[0]", "rule P"),
+            ({"harness_copies": ["a/../b.md"]}, "harness_copies[0]", "rule P"),
+            ({"harness_copies": ["a b.md"]}, "harness_copies[0]", "rule P"),
+            ({"harness_copies": ["skills/retry/SKILL.md"]}, "harness_copies[0]", "harness_file.path"),
+            ({"harness_copies": ["a.md", "a.md"]}, "harness_copies[1]", "repeats"),
+            (
+                {"harness_copies": ["skills/retry/test_retry.py"], "evidence": path_evidence},
+                "harness_copies[0]",
+                "findings checks",
+            ),
+        ]
+        for changes, field, part in refusals:
+            with self.subTest(changes=repr(changes)[:60]):
+                self.refused(4, record_v2(**changes), f"\n  {field}: ", part)
+        self.refused(4, record_v2(harness_copies=[]), "\n  harness_copies: ")
+
+    def test_reviewed_on(self) -> None:
+        for reviewed_on in ("2026-12-10", "2026-12-11", "2027-01-01"):
+            with self.subTest(accepted=reviewed_on):
+                edit = harness_guidance.read_record(record_v2(reviewed_on=reviewed_on), self.paths)
+                self.assertEqual(
+                    (edit.reviewed_on, edit.page_date, edit.accepted_on), (reviewed_on, reviewed_on, "2026-12-10")
+                )
+        self.assertEqual(harness_guidance.read_record(record_v2(), self.paths).page_date, "2026-12-10")
+        for value, part in (
+            ("2026-12-09", "not be earlier than accepted_on (2026-12-10)"),
+            ("2026-02-30", "calendar date"),
+            ("20261212", "calendar date"),
+            (20261212, "calendar date"),
+        ):
+            with self.subTest(refused=value):
+                self.refused(4, record_v2(reviewed_on=value), "\n  reviewed_on: ", part)
+        null = record_v2()
+        null["reviewed_on"] = None
+        self.refused(4, null, "\n  reviewed_on: ")
+        # Not compared with an accepted_on that is itself refused: only accepted_on's problem is named.
+        message = self.refused(4, record_v2(accepted_on="2026-13-01", reviewed_on="2026-12-01"), "\n  accepted_on: ")
+        self.assertNotIn("reviewed_on", message)
+
+    def test_revisit_when(self) -> None:
+        for value in ("x", "r" * 500):
+            with self.subTest(accepted=len(value)):
+                edit = harness_guidance.read_record(record_v2(revisit_when=value), self.paths)
+                self.assertEqual(edit.revisit_when, value)
+        for value, part in (("", "1-500"), ("r" * 501, "1-500"), ("one\ntwo", "rule S"), (" lead", "rule S")):
+            with self.subTest(refused=value[:10]):
+                self.refused(4, record_v2(revisit_when=value), "\n  revisit_when: ", part)
+        fenced = "1. Run:\n\n```text\nRevisit when: shown in an example\n```"
+        harness_guidance.read_record(record_v2(steps=fenced, revisit_when=V2_REVISIT), self.paths)
+        conflicts = (
+            ({"verification": "Check.\nRevisit when: x"}, "verification: line 2: "),
+            ({"steps": "1. Run it.\n- Revisit when: x"}, "steps: line 2: "),
+            ({"steps": "1. Run it.\n  * Revisit when: x"}, "steps: line 2: "),
+            ({"when_to_use": "\nWhen it fails.\nRevisit when: x"}, "when_to_use: line 3: "),
+        )
+        for changes, part in conflicts:
+            with self.subTest(conflict=part):
+                self.refused(4, record_v2(revisit_when=V2_REVISIT, **changes), f"\n  {part}", "'Revisit when:'")
+                harness_guidance.read_record(record_v2(**changes), self.paths)
+
+    def test_refusals_are_collected_in_record_order(self) -> None:
+        data = record_v2(title='Retry: say "hi"', verification="Check.\nRevisit when: x")
+        data["harness_copies"] = []
+        data["reviewed_on"] = "2026-12-09"
+        data["revisit_when"] = V2_REVISIT
+        message = self.refused(4, data, "harness-edit record refused:")
+        fields = [line.strip().split(":", 1)[0] for line in message.splitlines()[1:]]
+        self.assertEqual(fields, ["title", "verification", "harness_copies", "reviewed_on"])
+
+
+class TestVersion2Render(GuidanceCase):
+    """FR-002 to FR-005 and FR-010: the page of a full version 2 record, through the verbs and the readers."""
+
+    def test_a_full_version_2_record_through_the_verbs(self) -> None:
+        self.create("retry-policy")
+        result = self.guidance(self.write_record(full_record_v2()))
+        self.assertEqual((result.state, result.page, result.action), ("proposed", PAGE, "create"))
+        assert result.proposal_dir is not None
+        page = self.preview(result.proposal_dir)
+        self.assertEqual(page, FULL_V2_PAGE.replace(PAGE_ID_PLACEHOLDER, self.page_id(page)))
+        self.assertEqual(self.preview(result.proposal_dir, "index.md"), f"- [{V2_TITLE}]({PAGE})")
+        self.assertEqual(self.preview(result.proposal_dir, "log.md"), MINIMAL_LOG_LINE)
+        self.assertEqual(h2_outside_fences(page), H2_HEADINGS)
+        self.assertEqual(parsed_headings(body_of(page), "h2"), H2_HEADINGS)
+        self.assertEqual(parsed_headings(body_of(page), "h1"), [V2_TITLE])
+        self.assertEqual(revisions.revisit_when(page), f"Revisit when: {V2_REVISIT}")
+        api.promote(result.proposal_dir, self.paths)
+        self.assertEqual(self.live(), page)
+        self.assertEqual(api.lint(self.paths).violations, ())
+        health = api.lint(self.paths, health=True)
+        self.assertEqual(health.violations, ())
+        self.assertTrue(health.passed)
+        self.assertIn(f'\ntitle: "{V2_TITLE}"\n', api.read_page(PAGE, self.paths).text, "read returns the raw page")
+        found = {hit.path: hit.title for hit in api.find("retry skill wait", self.paths).pages}
+        self.assertEqual(found.get(PAGE), V2_TITLE)
+        self.assertEqual(self.guidance(full_record_v2()).state, harness_guidance.STATE_UP_TO_DATE)
+
+    def test_the_quoted_title_reads_back_unquoted(self) -> None:
+        for title in QUOTED_TITLES:
+            with self.subTest(title=title):
+                page = harness_guidance.render_page(
+                    harness_guidance.read_record(full_record_v2(title=title), self.paths), FIXED_PAGE_ID
+                )
+                self.assertEqual(lint._field(frontmatter_lines(page), "title"), title)
+                self.assertEqual(review.frontmatter_value(page, "title"), title)
+                self.assertEqual(api._page_title(page, "fallback"), title)
+                self.assertEqual(yaml_lite.unquote(raw_title(page)), title)
+                self.assertEqual(yaml_lite.parse_frontmatter(page)["title"], title)
+
+    def test_the_evidence_lines_and_their_order(self) -> None:
+        edit = harness_guidance.read_record(
+            record_v2(harness_copies=V2_COPIES[:1], reviewed_on="2026-12-11"), self.paths
+        )
+        page = harness_guidance.render_page(edit, FIXED_PAGE_ID)
+        evidence = page.split("\n## Evidence\n\n", 1)[1].splitlines()
+        self.assertEqual(
+            evidence[:5],
+            [
+                "- Change: Wait before retrying a failed call.",
+                "- Component: skill",
+                f"- Same edit, also in: `{V2_COPIES[0]}`",
+                "- Accepted on: 2026-12-10",
+                "- Reviewed on: 2026-12-11",
+            ],
+        )
+        self.assertIn("\nlast_reviewed: 2026-12-11\n", page)
+        self.assertNotIn(V2_COPIES[0], page.split("\n---\n", 1)[0], "a copy is not a source")
+        self.assertIsNone(revisions.revisit_when(page))
+
+    def test_a_revisit_line_in_a_block_of_a_record_without_the_key_is_read(self) -> None:
+        line = "Revisit when: the delay changes."
+        for data in (record(verification=f"Check.\n\n{line}"), record_v2(verification=f"Check.\n\n{line}")):
+            with self.subTest(version=data["harness_edit_version"]):
+                page = harness_guidance.render_page(harness_guidance.read_record(data, self.paths), FIXED_PAGE_ID)
+                self.assertEqual(revisions.revisit_when(page), line)
+
+    @unittest.skipUnless(discovery.fts5_available().available, "this Python's SQLite has no FTS5")
+    def test_similar_lists_the_quoted_title_unquoted(self) -> None:
+        self.published(record_v2(title=V2_TITLE))
+        other = "retry-skill-second"
+        self.published(record_v2(slug=other, title="Retry skill: the second page #2"))
+        result = api.similar(harness_guidance.page_path_for(other), self.paths)
+        self.assertIsNone(result.error)
+        listed = {hit.path: hit.title for hit in result.pages}
+        self.assertEqual(listed.get(PAGE), V2_TITLE)
+
+
+@unittest.skipUnless(GIT, "git is not installed")
+class TestVersion2Drift(GuidanceCase):
+    def test_findings_checks_the_harness_file_alone_and_quotes_the_revisit_line(self) -> None:
+        make_repo(self.root)
+        copy = V2_COPIES[0]
+        commit_file(self.root, copy, "RETRY_DELAY = 30\n")
+        cited = commit_file(self.root, "skills/retry/SKILL.md", "RETRY_DELAY = 30\n")
+        harness_file = {"path": "skills/retry/SKILL.md", "sha": cited}
+        self.published(record_v2(harness_file=harness_file, harness_copies=[copy], revisit_when=V2_REVISIT))
+        self.assertEqual(self.changed(), [])
+        commit_file(self.root, copy, "RETRY_DELAY = 60\n")
+        self.assertEqual(self.changed(), [], "a copy is not checked")
+        commit_file(self.root, "skills/retry/SKILL.md", "RETRY_DELAY = 60\n")
+        (finding,) = self.changed()
+        self.assertEqual(finding.pages, (PAGE,))
+        self.assertIn(f'the page says "Revisit when: {V2_REVISIT}"', finding.description)
+        self.assertFalse(any(copy in item.description for item in api.findings(self.paths).findings))
+
+    def changed(self) -> list[Any]:
+        result = api.findings(self.paths)
+        return [finding for finding in result.findings if finding.kind == KIND_SOURCE_REVISION_CHANGED]
+
+
+class TestVersion2OlderEdits(GuidanceCase):
+    """FR-004a: version 2's two checks, version 1's one check and message unchanged, and the re-review."""
+
+    def curator_moves_last_reviewed(self, old: str, new: str) -> None:
+        self.update(PAGE, self.live().replace(f"last_reviewed: {old}\n", f"last_reviewed: {new}\n"))
+
+    def test_a_re_review_of_the_same_edit_updates_the_page(self) -> None:
+        self.published(record_v2())
+        self.curator_moves_last_reviewed("2026-12-10", "2026-12-12")
+        without = self.refused(4, record_v2(), PAGE, OLDER_REMEDY, V2_REVIEW_REMEDY)
+        self.assertIn("the page was last reviewed on 2026-12-12, after this edit was accepted on 2026-12-10", without)
+        self.assertNotIn("live guidance", without)
+        earlier = self.refused(4, record_v2(reviewed_on="2026-12-11"), PAGE, V2_REVIEW_REMEDY)
+        self.assertIn("the page was last reviewed on 2026-12-12, after this record's page date 2026-12-11", earlier)
+        for reviewed_on in ("2026-12-12", "2026-12-13"):
+            with self.subTest(reviewed_on=reviewed_on):
+                result = self.guidance(record_v2(reviewed_on=reviewed_on))
+                self.assertEqual((result.state, result.action), ("proposed", "update"))
+                assert result.proposal_dir is not None
+                self.assertIn(f"\nlast_reviewed: {reviewed_on}\n", self.preview(result.proposal_dir))
+
+    def test_an_older_edit_reviewed_today_is_refused(self) -> None:
+        self.published(record_v2())
+        message = self.refused(4, record_v2(accepted_on="2026-12-09", reviewed_on="2026-12-20"), PAGE, OLDER_REMEDY)
+        self.assertIn(
+            "the live guidance was accepted on 2026-12-10, after this edit was accepted on 2026-12-09", message
+        )
+        self.assertNotIn("last reviewed", message)
+        self.assertNotIn(V2_REVIEW_REMEDY, message)
+
+    def test_both_checks_are_named_with_one_remedy(self) -> None:
+        self.published(record_v2())
+        message = self.refused(4, record_v2(accepted_on="2026-12-09"), PAGE)
+        self.assertIn("the page was last reviewed on 2026-12-10, after this edit was accepted on 2026-12-09", message)
+        self.assertIn(
+            "the live guidance was accepted on 2026-12-10, after this edit was accepted on 2026-12-09", message
+        )
+        self.assertIn(f"Remedy: {harness_guidance.REMEDY_ORDER}. Nothing was written.", message)
+
+    def test_the_live_acceptance_date_is_the_evidence_line(self) -> None:
+        self.published(record_v2(reviewed_on="2026-12-12"))
+        self.assertIn("\nlast_reviewed: 2026-12-12\n", self.live())
+        later = self.guidance(record_v2(accepted_on="2026-12-11", reviewed_on="2026-12-12"))
+        self.assertEqual((later.state, later.action), ("proposed", "update"))
+        message = self.refused(4, record_v2(accepted_on="2026-12-09", reviewed_on="2026-12-12"), PAGE)
+        self.assertIn(
+            "the live guidance was accepted on 2026-12-10, after this edit was accepted on 2026-12-09", message
+        )
+        self.hand_edit(PAGE, self.live().replace("- Accepted on: 2026-12-10\n", ""))
+        fallback = self.refused(4, record_v2(accepted_on="2026-12-11", reviewed_on="2026-12-12"), PAGE)
+        self.assertIn(
+            "the live guidance was accepted on 2026-12-12, after this edit was accepted on 2026-12-11", fallback
+        )
+
+    def test_an_example_page_in_a_fence_is_not_the_live_acceptance_date(self) -> None:
+        self.published(record_v2(steps=STEPS_WITH_EXAMPLE))
+        self.assertEqual(harness_guidance._live_accepted_on(self.live()), "2026-12-10")
+        result = self.guidance(record_v2(steps=STEPS_WITH_EXAMPLE, accepted_on="2026-12-11"))
+        self.assertEqual((result.state, result.action), ("proposed", "update"))
+        self.assertIsNone(harness_guidance._live_accepted_on(FIXED_PAGE.replace("<block>", STEPS_WITH_EXAMPLE)))
+
+    def test_a_version_1_record_keeps_its_one_check_and_message(self) -> None:
+        self.published(record_v2(reviewed_on="2026-12-12"))
+        message = self.refused(4, record(accepted_on="2026-12-11"), PAGE, OLDER_REMEDY)
+        self.assertIn("the page was last reviewed on 2026-12-12, after this edit was accepted on 2026-12-11", message)
+        self.assertNotIn("reviewed_on", message)
+        self.assertNotIn("live guidance", message)
+        result = self.guidance(record(accepted_on="2026-12-12"))
+        self.assertEqual((result.state, result.action), ("proposed", "update"))
+        self.hand_edit(PAGE, self.live().replace("- Accepted on: 2026-12-10\n", "- Accepted on: 2026-12-30\n"))
+        self.assertEqual(self.guidance(record(accepted_on="2026-12-13")).action, "update", "version 1 has one check")
+
+
 # ── the guide's example (case 20) and the invariants ──────────
 
 
@@ -1032,7 +1597,7 @@ class TestGuideExample(GuidanceCase):
 
 class TestInvariants(unittest.TestCase):
     ALLOWED_MODULES = frozenset(
-        {"contract", "errors", "paths", "proposal", "promoter", "review", "revisions", "schema"}
+        {"contract", "errors", "fact_diff", "paths", "proposal", "promoter", "review", "revisions", "schema"}
     )
     STANDARD_LIBRARY = frozenset(sys.stdlib_module_names) | {"__future__"}
     WRITE_NAMES = frozenset(

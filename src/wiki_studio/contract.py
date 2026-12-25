@@ -90,7 +90,8 @@ NIGHTLY_FORMAT_VERSION = 1
 # The gate-record check's JSON form (``api.gate_check``); advertised in ``FORMATS`` only when it ships.
 GATE_CHECK_FORMAT_VERSION = 1
 # The accepted harness-edit record (``api.propose_guidance``); advertised in ``FORMATS`` only when it ships.
-HARNESS_EDIT_FORMAT_VERSION = 1
+# The highest version read; ``harness_guidance.READ_VERSIONS`` lists every version read.
+HARNESS_EDIT_FORMAT_VERSION = 2
 FORMATS: Mapping[str, int] = MappingProxyType(
     {
         "patch_set": PATCH_SET_FORMAT_VERSION,
