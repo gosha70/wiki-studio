@@ -1,6 +1,6 @@
 # Tasks: the accepted-edit record, version 2 (issue 203)
 
-<!-- status: draft -->
+<!-- status: approved -->
 <!-- date: 2026-12-24 -->
 <!-- One `## US<n>:` group = one build phase = one commit. FR tags trace to spec.md. Read first: CLAUDE.md, spec.md, plan.md (facts, decisions, risks), docs/harness-guidance.md, src/wiki_studio/harness_guidance.py. -->
 <!-- Run per phase: poetry run ruff check src/ tests/ eval/ examples/ conformance/ && poetry run ruff format --check src/ tests/ eval/ examples/ conformance/ && poetry run mypy src/ && poetry run pytest -q --cov=wiki_studio --cov-fail-under=92 -->

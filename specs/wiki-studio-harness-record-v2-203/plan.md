@@ -3,7 +3,7 @@ spec_mode: full
 feature_id: wiki-studio-harness-record-v2-203
 risk_category: feature
 justification: "A new version of a published input format that other repositories write (code-copilot-team's Harness² pilot plans to), a change to what info advertises, and a rule that every existing version 1 record must keep rendering the same bytes."
-status: draft
+status: approved
 date: 2026-12-24
 collaboration_mode: single
 origin:
