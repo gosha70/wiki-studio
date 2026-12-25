@@ -52,6 +52,18 @@ uses [Semantic Versioning](https://semver.org/).
 - The packaged maintainer page (`WIKI_MAINTAINER.md`, step 11) describes
   the `audit archive` lines.
 
+### Fixed
+
+- `find` (CLI, library and the MCP tool) keeps a quote character at the
+  start or end of a plain page title (issue 213). It used to strip every
+  `"` and `'` from both ends, so `title: Rule of the owners'` was shown as
+  "Rule of the owners" and `title: Say "hi"` as `Say "hi`. Now only one pair
+  of matching quotes is removed, with `''` inside single quotes read as
+  `'`, as `yaml_lite.unquote` reads a YAML scalar. A title written in
+  double quotes reads as before. One written in single quotes reads better:
+  `title: 'It''s quoted'` was shown as "It''s quoted" and is now "It's
+  quoted".
+
 ### Docs
 
 - `docs/cookbook.html`, a visual overview and cookbook in one self-contained

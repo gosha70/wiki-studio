@@ -125,6 +125,7 @@ from .querier import DEFAULT_MAX_QUERY_PAGES, DefaultQuerier
 from .review import ReviewState, frontmatter_value, review_states
 from .wiki_state import read_page_content
 from .wikilock import WikiLock
+from .yaml_lite import unquote
 
 if TYPE_CHECKING:
     import collections.abc
@@ -1423,7 +1424,11 @@ class FindResult:
 
 
 def _page_title(text: str, fallback: str) -> str:
-    """The frontmatter ``title:``; the fallback when the page has no frontmatter or no title."""
+    """The frontmatter ``title:``, one pair of matching quotes removed; the fallback when there is none.
+
+    Only a pair is removed (``yaml_lite.unquote``), so a plain title that
+    starts or ends with a quote character keeps it (issue 213).
+    """
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
         return fallback
@@ -1431,7 +1436,7 @@ def _page_title(text: str, fallback: str) -> str:
         if line.strip() == "---":
             break
         if line.startswith("title:"):
-            return line[len("title:") :].strip().strip('"').strip("'") or fallback
+            return unquote(line[len("title:") :].strip()) or fallback
     return fallback
 
 

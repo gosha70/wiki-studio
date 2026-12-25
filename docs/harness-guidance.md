@@ -197,7 +197,7 @@ column says the text cannot be unsafe.
 | Field | Where it is rendered | Unsafe text | Choice and reason |
 |---|---|---|---|
 | `slug`, `component`, `decision`, `accepted_on`, `harness_edit_version`, `sha`, `issue`, `pr`, `retrieved` | frontmatter, paths, `## Evidence` | none: their patterns admit no space, line break or Markdown syntax | nothing to escape |
-| `title` | a plain YAML scalar, the H1 line, the index link text | a line break or control character (a new frontmatter line or heading); `: `, ` #`, a leading indicator or quote (read differently by YAML readers); `[`, `]`, `\`, `` ` ``, `<`, `>` (they break the index link or the H1) | **refuse** (rules S and T). Quoting is not used: the package's own frontmatter readers disagree on quoted values (`lint._field` strips double quotes only, `review.frontmatter_value` one pair of double quotes, `api._page_title` strips both kinds without unescaping, `yaml_lite.unquote` unescapes single quotes), so a quoted title would not read the same everywhere |
+| `title` | a plain YAML scalar, the H1 line, the index link text | a line break or control character (a new frontmatter line or heading); `: `, ` #`, a leading indicator or quote (read differently by YAML readers); `[`, `]`, `\`, `` ` ``, `<`, `>` (they break the index link or the H1) | **refuse** (rules S and T). Quoting is not used: the package's own frontmatter readers disagree on quoted values (`lint._field` strips double quotes only, `review.frontmatter_value` one pair of double quotes, `api._page_title` one pair of either kind, `''` read as `'` inside single quotes (0.11.0 and older builds strip both kinds from each end without unescaping), `yaml_lite.unquote` unescapes single quotes), so a quoted title would not read the same everywhere |
 | `change_summary`, `reviewed_by` | after a fixed list-item prefix in `## Evidence` | a line break or control character | **refuse** (rule S). On one line after `- Change: ` the text cannot start a heading, a fence, an HTML block or front matter; a link in it is checked by lint before the proposal exists (exit 9) |
 | `when_to_use`, `steps`, `verification` | each as the body of its own H2 | a heading of level 1 or 2, a setext underline, `---`, an unclosed fence, a fence CommonMark reads differently (a backtick after the opening run, an under-indented line inside it, a fence on a list marker), an HTML block of CommonMark types 1-7, a heading of level 1 or 2 or a setext underline behind a quote or list marker or at any indent, a hidden line break | **refuse** (rule M). Escaping would change the guidance text, so the page would no longer show the accepted edit verbatim, and a later record would have to reproduce the escaped bytes to be up to date; the writer is a program that can fix the record and send it again |
 | `related`, `path` | a link target, a plain YAML scalar | spaces, `)`, quotes, `: `, ` #`, line breaks | none: the character sets of [Fields](#fields) exclude them |
@@ -460,10 +460,11 @@ final `'`, and each reader gives the same unquoted text:
 
 - `lint._field` removes a leading `"` and a trailing `"`;
 - `review.frontmatter_value` removes one pair of `"`;
-- `api._page_title` strips every leading and trailing `"`, then every
-  leading and trailing `'`: the title starts with a letter or a digit and
-  does not end with `'`, so nothing of it is stripped (a final `'` would
-  be, which is why it is refused);
+- `api._page_title` removes one pair of matching quotes, as
+  `yaml_lite.unquote` does (since issue 213). In 0.11.0 and older builds it
+  strips every leading and trailing `"`, then every leading and trailing
+  `'`: the title starts with a letter or a digit, so nothing else of it is
+  stripped, but a final `'` would be, which is why it is refused;
 - `yaml_lite.unquote` removes one pair of `"` and unescapes nothing, which
   loses nothing because the title holds no `\`;
 - a YAML reader reads a double-quoted scalar with no `\` and no `"` inside
@@ -571,7 +572,7 @@ values:
 
 | Field | Where it is rendered | Unsafe text | Choice and reason |
 |---|---|---|---|
-| `title`, quoted | a double-quoted YAML scalar, the H1 line, the index link text | as in version 1, apart from `: `, ` #` and a final `:`; a `"` (it ends the scalar); a final `'` (`api._page_title` drops it); a `\` (an escape to a YAML reader) | **refuse**: `\` by rule T, `"` and a final `'` by the quoting rule. Escaping is not used, because `yaml_lite.unquote` and memkernel's parser unescape nothing |
+| `title`, quoted | a double-quoted YAML scalar, the H1 line, the index link text | as in version 1, apart from `: `, ` #` and a final `:`; a `"` (it ends the scalar); a final `'` (the `api._page_title` of 0.11.0 and older builds drops it); a `\` (an escape to a YAML reader) | **refuse**: `\` by rule T, `"` and a final `'` by the quoting rule. Escaping is not used, because `yaml_lite.unquote` and memkernel's parser unescape nothing |
 | `harness_copies` | inside a code span in `## Evidence` | a backtick, spaces, a line break | none: rule P excludes them |
 | `reviewed_on` | `last_reviewed` in the frontmatter, `## Evidence` | none: its pattern admits no space, line break or Markdown syntax | nothing to escape |
 | `revisit_when` | after the fixed prefix `Revisit when: `, as the last line of `## Verification` | a line break or control character | **refuse** (rule S). On one line after that prefix the text cannot start a heading, a fence, an HTML block or front matter; a link in it is checked by lint before the proposal exists (exit 9) |
