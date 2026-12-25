@@ -24,3 +24,60 @@ Tasks: every file the task rows name was changed.
 ### Phase 3 complete — US3: The guide without "provisional", and the release notes (2026-12-25T04:44:41Z)
 Review: PASS (see specs/wiki-studio-harness-record-v2-203/collaboration/build-review-phase-3.md).
 Tasks: every file the task rows name was changed.
+
+## Run complete (2026-12-25T04:47:32Z)
+Profile: pr — branch feature/wiki-studio-harness-record-v2-203 pushed to origin; a pull request tracks the work (the driver never merges).
+Review artifacts: specs/wiki-studio-harness-record-v2-203/collaboration/.
+
+<!-- run-report:start -->
+## Run report
+
+Rendered from the run ledger `.cct/auto-build/wiki-studio-harness-record-v2-203/`.
+
+### Outcome
+
+- Outcome: none recorded (status: finalizing)
+- Can be resumed with `--resume`: not recorded
+- Profile: pr; branch: `feature/wiki-studio-harness-record-v2-203`
+- Pull request: none
+
+### Phases
+
+| Phase | Status | Review | Fix sessions | Cost | Elapsed |
+|---|---|---|---|---|---|
+| 1. US1: The version 2 contract, reviewed before code | done | PASS, 1 round(s) | 0 | $2.0398 | 9m |
+| 2. US2: The reader, the render and their tests | done | PASS, 2 round(s) | 0 | $8.1441 | 27m |
+| 3. US3: The guide without "provisional", and the release notes | done | PASS, 1 round(s) | 0 | $2.0693 | 8m |
+
+Elapsed time includes time spent stopped.
+
+### Cost
+
+- Total: $12.2532 of a $150.0000 cap
+- Metered: $12.2532; estimated: $0.0000
+- Outside phases (probe, landing gates): $0.0000
+
+### Verification
+
+No requirement has a verifier in this run.
+
+### Escalations
+
+None.
+
+### Guidance
+
+- Notes still in the inbox, unread: 0
+
+### For a person to do
+
+None.
+
+### Evidence
+
+- [build-review-phase-1.md](collaboration/build-review-phase-1.md)
+- [build-review-phase-2.md](collaboration/build-review-phase-2.md)
+- [build-review-phase-3.md](collaboration/build-review-phase-3.md)
+- [build-review.md](collaboration/build-review.md)
+- On the machine that ran it, in `.cct/auto-build/wiki-studio-harness-record-v2-203/`: `state.json`, `events.jsonl`, `phases.tsv`, `phase-1`, `phase-2`, `phase-3`
+<!-- run-report:end -->
