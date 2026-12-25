@@ -1582,6 +1582,19 @@ class TestVersion2OlderEdits(GuidanceCase):
         self.assertEqual((result.state, result.action), ("proposed", "update"))
         self.assertIsNone(harness_guidance._live_accepted_on(FIXED_PAGE.replace("<block>", STEPS_WITH_EXAMPLE)))
 
+    def test_an_impossible_date_on_the_accepted_line_is_not_read(self) -> None:
+        self.published(record_v2())
+        live = self.live()
+        self.assertEqual(harness_guidance._live_accepted_on(live), "2026-12-10")
+        impossible = live.replace("- Accepted on: 2026-12-10\n", "- Accepted on: 2026-02-30\n")
+        self.assertIsNone(harness_guidance._live_accepted_on(impossible))
+
+    def test_the_accepted_line_is_read_only_inside_the_evidence_section(self) -> None:
+        self.published(record_v2())
+        live = self.live()
+        moved = live.replace("- Accepted on: 2026-12-10\n", "") + "\n## After\n\n- Accepted on: 2026-12-09\n"
+        self.assertIsNone(harness_guidance._live_accepted_on(moved))
+
     def test_a_version_1_record_keeps_its_one_check_and_message(self) -> None:
         self.published(record_v2(reviewed_on="2026-12-12"))
         message = self.refused(4, record(accepted_on="2026-12-11"), PAGE, OLDER_REMEDY)

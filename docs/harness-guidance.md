@@ -12,8 +12,10 @@ it; wiki-studio reads it and drafts a proposal from it. Version 1 ships from
 `auto-build-loop` skill: the page was proposed, promoted and linted, and
 landed in that repository's wiki with code-copilot-team PR 635 on
 2026-12-24. What that use found is
-[version 2](#the-accepted-edit-record-version-2); the package reads versions
-1 and 2, and a version 1 record keeps working unchanged. It is not a proposal for the
+[version 2](#the-accepted-edit-record-version-2). Version 2 is newer than
+0.11.0: 0.11.0 reads version 1 only and refuses a version 2 record, and the
+package built from this repository after 0.11.0 reads versions 1 and 2. A
+version 1 record keeps working unchanged. It is not a proposal for the
 shared patch schema of the harness epic, which does not exist yet. When that
 schema exists, it gets its own reader here (see the mapping below).
 
@@ -350,7 +352,9 @@ name a page that exists in the wiki, or lint refuses the proposal (exit 9).
 ## The accepted-edit record, version 2
 
 This section is the contract for version 2, written and reviewed before the
-code that reads it. The package reads versions 1 and 2
+code that reads it. Version 2 is newer than 0.11.0, which reads version 1
+only and refuses a version 2 record; the package built from this repository
+after 0.11.0 reads versions 1 and 2
 ([The versions read](#the-versions-read)).
 
 ### What changed and why
@@ -395,7 +399,8 @@ The record's `harness_edit_version` chooses the rules:
   `log.md` line it rendered before version 2 existed, byte for byte, so a
   page it published still reads `up_to_date` when the record is sent again.
 - **Version 2** is read by the version 1 rules, with the title rule of
-  [Titles in version 2](#titles-in-version-2) in place of rule T, plus the
+  [Titles in version 2](#titles-in-version-2), which is rule T without its
+  text part, plus the
   three optional keys below. Its problems are collected with version 1's, in
   record order, in the same `harness-edit record refused:` message.
 - **Any other version** is refused (exit 4); the message names the value and
