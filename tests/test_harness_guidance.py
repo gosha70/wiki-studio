@@ -1393,6 +1393,7 @@ class TestVersion2Reader(GuidanceCase):
             ({"steps": "1. Run it.\n- Revisit when: x"}, "steps: line 2: "),
             ({"steps": "1. Run it.\n  * Revisit when: x"}, "steps: line 2: "),
             ({"when_to_use": "\nWhen it fails.\nRevisit when: x"}, "when_to_use: line 3: "),
+            ({"steps": "1. Run:\n\n```text\nan example\n```\nRevisit when: x"}, "steps: line 6: "),
         )
         for changes, part in conflicts:
             with self.subTest(conflict=part):
@@ -1437,7 +1438,7 @@ class TestVersion2Render(GuidanceCase):
         self.assertEqual(self.guidance(full_record_v2()).state, harness_guidance.STATE_UP_TO_DATE)
 
     def test_the_quoted_title_reads_back_unquoted(self) -> None:
-        for title in QUOTED_TITLES:
+        for title in QUOTED_TITLES + PLAIN_V2_TITLES:
             with self.subTest(title=title):
                 page = harness_guidance.render_page(
                     harness_guidance.read_record(full_record_v2(title=title), self.paths), FIXED_PAGE_ID
