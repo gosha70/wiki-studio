@@ -2,6 +2,13 @@
 
 - Status: accepted (2026-12-26). The owner decided D1 to D4 on 2026-12-26
   (see "Decisions D1 to D4").
+- Amended: 2026-12-26, while the build was specified. The owner made a
+  section end at the next heading of any level (decision 2), not only at
+  one of the same or a higher level, and agreed after the spec's review
+  that underlined headings count too: an ATX heading (`#` to `######`) and
+  a setext heading (text underlined with `===` or `---`) both start and end
+  a section, as CommonMark reads them; a `---` line that is a thematic
+  break is not a heading.
 - Date: 2026-12-26
 - Issue: [#210](https://github.com/gosha70/wiki-studio/issues/210)
 - Implementation: none yet.
@@ -75,7 +82,8 @@ nothing:
   from `page-types.md`. An `append-index` line whose first link targets a
   page of that type (read from the link's directory, `workflows/` for
   `workflow`) is inserted after the last non-blank line of that section,
-  before the next heading of the same or a higher level. A line for a
+  before the next heading of any level, `#` or underlined, so a subsection
+  ends it. A line for a
   type with no marker goes to the end of the file.
 - **An entry stays whole.** The `append-index` lines of a patch-set are
   read in edit order, all appends to the file together, and split into
