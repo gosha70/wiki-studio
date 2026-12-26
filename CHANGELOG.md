@@ -74,6 +74,15 @@ uses [Semantic Versioning](https://semver.org/).
   with such lines may now get different findings or fact warnings; none
   of this repository's Markdown files reads differently. A version 2
   re-review of a page whose `steps` hold such a line is no longer refused.
+- A fence opened on a list item's marker line (a `-` and three backticks
+  on one line) is now read as the item's first block, as CommonMark reads
+  it (issue 218). Before, the code sample was read as prose, and its
+  closing line opened a fence that hid the rest of the item from
+  `findings` and the fact check. The same holds for a heading, a thematic
+  break or a nested list item on the marker line. Pages with such lines
+  may now get different findings or fact warnings; none of this
+  repository's Markdown files reads differently. Pages written from an
+  accepted-edit record cannot hold one (rule M refuses it).
 
 ### Docs
 
