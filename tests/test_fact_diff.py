@@ -5,12 +5,13 @@
 from __future__ import annotations
 
 import json
+import random
 import tempfile
 import unittest
 from pathlib import Path
 
-from wiki_studio import api
-from wiki_studio.fact_diff import removed_facts, removed_facts_checked
+from wiki_studio import api, revisions
+from wiki_studio.fact_diff import _without_fences, removed_facts, removed_facts_checked
 from wiki_studio.paths import WikiPaths
 from wiki_studio.proposal import PageEdit
 
@@ -131,6 +132,21 @@ class TestRemovedFacts(unittest.TestCase):
         nested = "- a\n  - b:\n\n    ~~~\n    `x` 5 ms\n    ~~~\n"
         self.assertEqual(removed_facts(nested, "- a\n"), [])
 
+    def test_a_line_of_backticks_too_deep_for_its_item_is_not_a_fence(self) -> None:
+        """Issue 215: indented code after ``1. Look:`` does not pair with the next fence and hide the page."""
+        steps = "1. Look:\n\n        ```\n\n2. Run:\n\n```\ngit tag\n```\n"
+        page = f"Intro.\n\n{steps}\nCall `required_id` within 5 ms.\n\nRevisit when: the tags change.\n"
+        self.assertEqual(removed_facts(page, "Intro.\n"), ["required_id", "5 ms"])
+        self.assertEqual(revisions.revisit_when(page), "Revisit when: the tags change.")
+        self.assertEqual(_without_fences(steps).split("\n")[6:9], ["", "", ""], "the real pair is still code")
+
+    def test_an_unclosed_fence_in_a_list_item_ends_with_the_item(self) -> None:
+        page = "1. Run:\n\n   ```\n   git tag `x`\n\n2. Revisit when: the tag format changes\n\nCall `y`.\n"
+        self.assertEqual(revisions.revisit_when(page), "Revisit when: the tag format changes")
+        self.assertEqual(removed_facts(page, "1. Run.\n"), ["y"])
+        margin = "Run:\n\n```\ngit tag\n\nRevisit when: never\n"
+        self.assertIsNone(revisions.revisit_when(margin), "unclosed at the margin, a fence runs to the end of the page")
+
     def test_shorter_fence_inside_a_longer_one_does_not_close_it(self) -> None:
         old = "Example:\n\n````md\n```\necho `date` 5 ms\n```\n````\n"
         self.assertEqual(removed_facts(old, "Example.\n"), [])
@@ -140,6 +156,64 @@ class TestRemovedFacts(unittest.TestCase):
     def test_page_without_or_with_broken_frontmatter(self) -> None:
         self.assertEqual(removed_facts("---\nno closing\n`x`\n", ""), ["x"])
         self.assertEqual(removed_facts("---\n---\nBody `y`.\n", "---\n---\nBody.\n"), ["y"])
+
+
+class TestFencesAgainstCommonMark(unittest.TestCase):
+    """``_without_fences`` blanks exactly the lines markdown-it puts in a fence, over random blocks (issue 215).
+
+    The generator's scope: bullet and numbered list markers (including empty
+    items, nine-digit numbers and five or more columns after the marker) at
+    any nesting, indents of 0 to 12 columns mixing spaces and tabs, tabs
+    after markers, backtick and tilde fences of three to five with and without
+    info strings (one with a backtick), closed, unclosed and shorter closes,
+    ATX headings, setext underlines, thematic breaks, plain text, lazy
+    continuation lines and blank lines, with or without a final newline.
+    """
+
+    # Left out of the generator, by name, because the function does not read them: blockquotes, HTML blocks,
+    # link reference definitions, and a fence, heading or other block on a list item's marker line. The test
+    # refuses a block holding the first character of any of the first three.
+    OUT_OF_SCOPE_CHARACTERS = frozenset("><[")
+    SEEDS = range(8)
+    BLOCKS_PER_SEED = 2500
+
+    @staticmethod
+    def line(rng: random.Random) -> str:
+        indent = "".join(rng.choice("   \t") for _ in range(rng.choice([0, 0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12])))
+        kind = rng.random()
+        if kind < 0.3:
+            gap = rng.choice([" ", "  ", "   ", "    ", "     ", "\t", ""])
+            text = rng.choice(["item", "Run:", "", "x y"]) if gap else ""
+            return indent + rng.choice(["-", "*", "+", "1.", "2.", "10.", "1)", "3)", "123456789."]) + gap + text
+        if kind < 0.55:
+            run = rng.choice(["```", "````", "~~~", "~~~~", "`````"])
+            return indent + run + rng.choice(["", "", "sh", " md", " a`b", "  "])
+        if kind < 0.62:
+            return indent + rng.choice(["# H", "## H", "***", "- - -", "___", "#nope", "---", "==="])
+        if kind < 0.85:
+            return indent + rng.choice(["text", "Revisit when: x", "- Accepted on: 2026-01-01", "more words"])
+        return ""
+
+    def test_random_blocks_match_markdown_it(self) -> None:
+        from markdown_it import MarkdownIt  # the dev group's markdown-it-py: a missing parser fails here
+
+        parser = MarkdownIt("commonmark")
+        for seed in self.SEEDS:
+            rng = random.Random(seed)
+            for _ in range(self.BLOCKS_PER_SEED):
+                block = "\n".join(self.line(rng) for _ in range(rng.randint(1, 20))) + rng.choice(["\n", ""])
+                self.assertFalse(self.OUT_OF_SCOPE_CHARACTERS & set(block), "the generator left its scope")
+                lines = block.split("\n")
+                expected = {
+                    index
+                    for token in parser.parse(block)
+                    if token.type == "fence" and token.map
+                    for index in range(*token.map)
+                    if index < len(lines) and lines[index].strip()
+                }
+                kept = _without_fences(block).split("\n")
+                blanked = {index for index, line in enumerate(lines) if line.strip() and not kept[index]}
+                self.assertEqual(blanked, expected, f"seed {seed}: {block!r}: blanked lines, then markdown-it's fence")
 
 
 class TestProposeFactWarnings(unittest.TestCase):

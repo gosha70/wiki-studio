@@ -63,6 +63,17 @@ uses [Semantic Versioning](https://semver.org/).
   double quotes reads as before. One written in single quotes reads better:
   `title: 'It''s quoted'` was shown as "It''s quoted" and is now "It's
   quoted".
+- Fenced code is found as CommonMark reads it, also inside lists (issue
+  215). A line of backticks indented four or more columns past its list
+  item (indented code) no longer pairs with a later fence and hides the
+  rest of the page, and a fence left open inside a list item now ends with
+  that item instead of running to the end of the page. This reading is
+  shared by `findings` (the `Revisit when:` line it quotes and the anchors
+  of the revision check), the fact check of `propose` updates, and the
+  accepted-edit record's `- Accepted on:` and `Revisit when:` checks. Pages
+  with such lines may now get different findings or fact warnings; none
+  of this repository's Markdown files reads differently. A version 2
+  re-review of a page whose `steps` hold such a line is no longer refused.
 
 ### Docs
 
