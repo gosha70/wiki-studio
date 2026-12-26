@@ -1,8 +1,7 @@
 # ADR 0006: Where an appended index or log line goes
 
-- Status: proposed. The owner decided D1 to D4 on 2026-12-26 (see
-  "Decisions D1 to D4"); the record is under review, and nothing implements
-  it yet.
+- Status: accepted (2026-12-26). The owner decided D1 to D4 on 2026-12-26
+  (see "Decisions D1 to D4").
 - Date: 2026-12-26
 - Issue: [#210](https://github.com/gosha70/wiki-studio/issues/210)
 - Implementation: none yet.
@@ -59,7 +58,7 @@ structure beyond grouping links by section" and the `log` page is an
 `- YYYY-MM-DD — <verb> <slug> (<page-type>): <one-line why>`, with no order.
 Both are shared with memkernel, so a change needs this record.
 
-## Decision (proposed)
+## Decision
 
 **1. The wiki declares its layout, and `promote` places the lines.** The
 patch-set stays version 1, and no writer changes: an append still carries
@@ -224,9 +223,9 @@ From memkernel's code at tag `v0.9.0`:
   `parse_page` and `render_page` keeps body text byte for byte; an HTML
   comment line is body text.
 
-## If accepted
+## What the build touches
 
-The build would touch `promoter._apply_edit` (placement) and the
+The build touches `promoter._apply_edit` (placement) and the
 `promote --dry-run` output, `lint.py` (the marker rules), `contract.py`
 (the capability), `schema/page-types.md`, `schema/lint-rules.md` and
 `WIKI_MAINTAINER.md` (the markers), `docs/patch-set-format.md` (where
