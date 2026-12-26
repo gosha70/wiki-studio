@@ -72,27 +72,141 @@ def _split_frontmatter(text: str) -> tuple[list[str], str, str | None]:
     return [], text, None
 
 
-def _without_fences(body: str) -> str:
-    """The body with fenced code blocks blanked out (line count kept).
+# A list item's marker (CommonMark): a bullet, or up to nine digits and ``.`` or ``)``, then whitespace or the line end.
+_LIST_MARKER_RE = re.compile(r"([-*+]|(\d{1,9})[.)])(?=[ \t]|$)")
+# A thematic break (``***``, ``- - -``): not a list item, though it starts like one.
+_THEMATIC_BREAK_RE = re.compile(r"([-*_])[ \t]*(?:\1[ \t]*){2,}$")
+_ATX_HEADING_START_RE = re.compile(r"#{1,6}(?:[ \t]|$)")
+# A setext heading's underline: under paragraph text it makes a heading of the text.
+_SETEXT_UNDERLINE_RE = re.compile(r"(?:-+|=+)[ \t]*$")
+# Columns of indent at which a line is indented code, not a fence or a list item (CommonMark).
+_CODE_INDENT = 4
+_TAB_STOP = 4
 
-    A fence under a deep list item sits four or more spaces in; it counts
-    when a matching close follows. An unclosed fence at the margin runs to
-    the end of the page; an unclosed indented one is plain text.
+
+def _indent(line: str) -> tuple[int, int]:
+    """The line's indent in columns (a tab runs to the next multiple of four) and its first other character's index."""
+    column = 0
+    for index, char in enumerate(line):
+        if char == " ":
+            column += 1
+        elif char == "\t":
+            column += _TAB_STOP - column % _TAB_STOP
+        else:
+            return column, index
+    return column, len(line)
+
+
+def _list_item(rest: str, indent: int) -> tuple[int, bool, bool] | None:
+    """The list item a line opens: its content column, whether its first line is text, whether it is empty.
+
+    None when the line opens no item; ``rest`` is the line after its indent.
+    Five or more columns after the marker leave the content one column after
+    it, and the rest of the line is indented code; an empty item's content
+    is one column on.
+    """
+    match = _LIST_MARKER_RE.match(rest)
+    if match is None or _THEMATIC_BREAK_RE.match(rest):
+        return None
+    marker_end = indent + match.end()
+    after = rest[match.end() :]
+    if not after.strip():
+        return marker_end + 1, False, True
+    gap = _indent(" " * marker_end + after)[0] - marker_end
+    if gap > _CODE_INDENT:
+        return marker_end + 1, False, False
+    return marker_end + gap, True, False
+
+
+def _ends_paragraph(rest: str, indent: int, items: list[int]) -> bool:
+    """Whether a line ends the open paragraph of the innermost item, as markdown-it decides.
+
+    A fence, a thematic break or a heading ends it; so does a list item, but
+    one in the paragraph's own item must be non-empty and, if numbered, start
+    at 1, and a lazy line four or more columns past the enclosing list's
+    column does not open one. A line deeper than three columns into the item
+    continues the paragraph.
+    """
+    column = items[-1] if items else 0
+    if indent - column >= _CODE_INDENT:
+        return False
+    if open_fence(rest) is not None or _THEMATIC_BREAK_RE.match(rest) or _ATX_HEADING_START_RE.match(rest):
+        return True
+    match = _LIST_MARKER_RE.match(rest)
+    if match is None:
+        return False
+    if indent >= column:
+        return bool(rest[match.end() :].strip()) and (match.group(2) is None or int(match.group(2)) == 1)
+    outer = items[-2] if len(items) > 1 else 0
+    return not (items and indent - outer >= _CODE_INDENT)
+
+
+def _without_fences(body: str) -> str:
+    """The body with fenced code blocks blanked out (line count kept), as CommonMark reads them.
+
+    A fence opens when its indent, less the content column of the list item
+    it sits in, is at most three columns, so a fence under list item 10 is
+    code while a line of backticks indented further is indented code, which
+    is not blanked (issue 215). It closes at a matching run within three
+    columns of the same item, or ends with the item: at the first later
+    non-blank line indented less than the item's content. Unclosed at the
+    margin, it runs to the end of the page. List items, paragraphs (lazy
+    lines included) and headings are followed as markdown-it reads them, so
+    the list items stay open where it keeps them open. Not read: blockquotes,
+    HTML blocks, and a fence or heading on a list item's marker line.
     """
     lines = body.splitlines()
-    out: list[str] = []
+    out = list(lines)
+    items: list[int] = []  # content columns of the open list items, innermost last
+    in_paragraph = False
     i = 0
     while i < len(lines):
-        opened = open_fence(lines[i], indented=True)
-        if opened is not None:
-            close = next((j for j in range(i + 1, len(lines)) if closes_fence(lines[j], opened, indented=True)), None)
-            if close is None and open_fence(lines[i]) is not None:
-                close = len(lines) - 1
-            if close is not None:
-                out.extend([""] * (close - i + 1))
-                i = close + 1
+        line = lines[i]
+        if not line.strip():
+            in_paragraph = False
+            i += 1
+            continue
+        indent, start = _indent(line)
+        rest = line[start:]
+        if in_paragraph:
+            depth = indent - (items[-1] if items else 0)
+            if _SETEXT_UNDERLINE_RE.match(rest) and 0 <= depth < _CODE_INDENT:
+                in_paragraph = False  # the paragraph becomes a setext heading
+                i += 1
                 continue
-        out.append(lines[i])
+            if not _ends_paragraph(rest, indent, items):
+                i += 1  # paragraph text, lazy continuation lines included: the items stay open
+                continue
+            in_paragraph = False
+        while items and indent < items[-1]:
+            items.pop()
+        base = items[-1] if items else 0
+        if indent - base >= _CODE_INDENT:
+            i += 1  # indented code
+            continue
+        fence = open_fence(rest)
+        if fence is not None:
+            close = len(lines)
+            for j in range(i + 1, len(lines)):
+                if not lines[j].strip():
+                    continue
+                inner, inner_start = _indent(lines[j])
+                if inner < base:
+                    close = j  # the list item ends, and the fence with it
+                    break
+                if inner - base < _CODE_INDENT and closes_fence(lines[j][inner_start:], fence):
+                    close = j + 1
+                    break
+            out[i:close] = [""] * (close - i)
+            i = close
+            continue
+        item = _list_item(rest, indent)
+        if item is not None:
+            column, in_paragraph, empty = item
+            if not (empty and i + 1 < len(lines) and not lines[i + 1].strip()):
+                items.append(column)  # an empty item followed by a blank line ends there
+        else:
+            in_paragraph = not (_THEMATIC_BREAK_RE.match(rest) or _ATX_HEADING_START_RE.match(rest))
         i += 1
     return "\n".join(out)
 

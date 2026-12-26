@@ -1582,6 +1582,15 @@ class TestVersion2OlderEdits(GuidanceCase):
         self.assertEqual((result.state, result.action), ("proposed", "update"))
         self.assertIsNone(harness_guidance._live_accepted_on(FIXED_PAGE.replace("<block>", STEPS_WITH_EXAMPLE)))
 
+    def test_a_line_of_backticks_too_deep_for_its_item_hides_no_evidence(self) -> None:
+        """Issue 215: indented code in ``steps`` before a real fence leaves the Evidence and revisit lines readable."""
+        steps = "1. Look:\n\n        ```\n\n2. Run:\n\n```\ngit tag\n```"
+        self.published(record_v2(steps=steps, reviewed_on="2026-12-12", revisit_when=V2_REVISIT))
+        self.assertEqual(harness_guidance._live_accepted_on(self.live()), "2026-12-10")
+        self.assertEqual(revisions.revisit_when(self.live()), f"Revisit when: {V2_REVISIT}")
+        result = self.guidance(record_v2(steps=steps, reviewed_on="2026-12-13", revisit_when=V2_REVISIT))
+        self.assertEqual((result.state, result.action), ("proposed", "update"))
+
     def test_an_impossible_date_on_the_accepted_line_is_not_read(self) -> None:
         self.published(record_v2())
         live = self.live()
