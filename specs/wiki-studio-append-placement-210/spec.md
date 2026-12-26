@@ -83,7 +83,9 @@ may order equal results differently.
   reads them, outside fenced code: ATX headings (`#` to `######`) and setext
   headings (text underlined with `===` or `---`). A `---` line that is not
   under paragraph text, such as one after a list item, is a thematic break,
-  not a heading. An index marker belongs to the nearest heading above it.
+  not a heading. A one-line HTML comment, a marker included, is not
+  paragraph text: it ends a paragraph, so a `---` after it is a thematic
+  break and a `===` after it is text. An index marker belongs to the nearest heading above it.
   The section runs from that heading to the next heading of either kind and
   any level, so a subsection ends it, or to the end of the file (ADR 0006 as
   amended on 2026-12-26). The headings found are tested against

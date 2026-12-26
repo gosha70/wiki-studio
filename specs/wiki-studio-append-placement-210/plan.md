@@ -99,7 +99,8 @@ origin:
      - `headings(text)`: the ATX and setext headings of a body, outside
        fenced code, following the paragraph rules `fact_diff` already keeps
        for fences (a setext underline needs paragraph text above it; after a
-       list item or a blank line `---` is a thematic break);
+       list item, a blank line or a one-line HTML comment such as a marker,
+       `---` is a thematic break, since the comment ends the paragraph);
      - `marker_problems(rel, text, *, root_file) -> list[str]`: FR-003's
        refusals for one file, with line numbers. Wiki-studio comments are
        found with a case-insensitive pattern that allows any whitespace
@@ -206,8 +207,9 @@ the next heading of any level (spec FR-002).
 
 - `tests/test_markers.py` (new): FR-001 and FR-002 on texts, the headings
   compared with `markdown-it-py` on random blocks (ATX and setext headings,
-  thematic breaks, list items, paragraphs, fences; blockquotes and HTML
-  blocks left out by name), and FR-003's
+  thematic breaks, list items, paragraphs, fences, and marker lines next to
+  text, `---` and `===`; blockquotes and other HTML blocks left out by
+  name), and FR-003's
   refusals, near misses, the stray-backtick example and the backtick and
   fenced-code passes; `tests/test_lint.py`: the same refusals through
   `lint_wiki`.
