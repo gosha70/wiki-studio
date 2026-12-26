@@ -147,6 +147,17 @@ class TestRemovedFacts(unittest.TestCase):
         margin = "Run:\n\n```\ngit tag\n\nRevisit when: never\n"
         self.assertIsNone(revisions.revisit_when(margin), "unclosed at the margin, a fence runs to the end of the page")
 
+    def test_a_fence_on_a_list_marker_line_is_the_items_first_block(self) -> None:
+        """Issue 218: the code sample is code, and its closing line hides nothing after it."""
+        page = "- ```\n  `x` 5 ms\n  ```\n\n  Revisit when: later\n"
+        self.assertEqual(revisions.revisit_when(page), "Revisit when: later")
+        self.assertEqual(removed_facts(page, "- a\n"), [])
+        numbered = "1. ```sh\n   echo `date` 5 ms\n   ```\n2. Call `y`.\n"
+        self.assertEqual(removed_facts(numbered, "1. a\n"), ["y"])
+        nested = "1. - ```\n     `x` 5 ms\n     ```\n\n   Revisit when: later\n"
+        self.assertEqual(revisions.revisit_when(nested), "Revisit when: later")
+        self.assertEqual(removed_facts(nested, "1. a\n"), [])
+
     def test_shorter_fence_inside_a_longer_one_does_not_close_it(self) -> None:
         old = "Example:\n\n````md\n```\necho `date` 5 ms\n```\n````\n"
         self.assertEqual(removed_facts(old, "Example.\n"), [])
@@ -159,21 +170,27 @@ class TestRemovedFacts(unittest.TestCase):
 
 
 class TestFencesAgainstCommonMark(unittest.TestCase):
-    """``_without_fences`` blanks exactly the lines markdown-it puts in a fence, over random blocks (issue 215).
+    """``_without_fences`` blanks exactly the lines markdown-it puts in a fence, over random blocks (issues 215, 218).
 
     The generator's scope: bullet and numbered list markers (including empty
     items, nine-digit numbers and five or more columns after the marker) at
-    any nesting, indents of 0 to 12 columns mixing spaces and tabs, tabs
-    after markers, backtick and tilde fences of three to five with and without
+    any nesting, with text, a fence, a heading, a thematic break, a setext
+    underline or another marker on the marker line, indents of 0 to 12
+    columns mixing spaces and tabs, tabs after markers, backtick and tilde
+    fences of three to five with and without
     info strings (one with a backtick), closed, unclosed and shorter closes,
     ATX headings, setext underlines, thematic breaks, plain text, lazy
     continuation lines and blank lines, with or without a final newline.
     """
 
-    # Left out of the generator, by name, because the function does not read them: blockquotes, HTML blocks,
-    # link reference definitions, and a fence, heading or other block on a list item's marker line. The test
-    # refuses a block holding the first character of any of the first three.
+    # Left out of the generator, by name, because the function does not read them: blockquotes, HTML blocks
+    # and link reference definitions, also on a marker line. The test refuses a block holding their first character.
     OUT_OF_SCOPE_CHARACTERS = frozenset("><[")
+    MARKER_TEXTS = (
+        *("item", "Run:", "", "x y", "#nope"),
+        *("```", "````sh", "~~~", "``` a`b", "# H", "## H", "***", "- - -", "---", "=="),
+        *("- a", "1. b", "- ```", "2) ~~~", "-"),
+    )
     SEEDS = range(8)
     BLOCKS_PER_SEED = 2500
 
@@ -183,7 +200,7 @@ class TestFencesAgainstCommonMark(unittest.TestCase):
         kind = rng.random()
         if kind < 0.3:
             gap = rng.choice([" ", "  ", "   ", "    ", "     ", "\t", ""])
-            text = rng.choice(["item", "Run:", "", "x y"]) if gap else ""
+            text = rng.choice(TestFencesAgainstCommonMark.MARKER_TEXTS) if gap else ""
             return indent + rng.choice(["-", "*", "+", "1.", "2.", "10.", "1)", "3)", "123456789."]) + gap + text
         if kind < 0.55:
             run = rng.choice(["```", "````", "~~~", "~~~~", "`````"])

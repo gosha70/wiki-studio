@@ -97,13 +97,14 @@ def _indent(line: str) -> tuple[int, int]:
     return column, len(line)
 
 
-def _list_item(rest: str, indent: int) -> tuple[int, bool, bool] | None:
-    """The list item a line opens: its content column, whether its first line is text, whether it is empty.
+def _list_item(rest: str, indent: int) -> tuple[int, str | None, bool] | None:
+    """The list item a line opens: its content column, its first line's text, and whether it is empty.
 
     None when the line opens no item; ``rest`` is the line after its indent.
-    Five or more columns after the marker leave the content one column after
-    it, and the rest of the line is indented code; an empty item's content
-    is one column on.
+    The text is what follows the marker and its whitespace, to be read as a
+    line at the content column. It is None for an empty item (content one
+    column on) and when five or more columns follow the marker (content one
+    column on, the rest of the line indented code).
     """
     match = _LIST_MARKER_RE.match(rest)
     if match is None or _THEMATIC_BREAK_RE.match(rest):
@@ -111,11 +112,11 @@ def _list_item(rest: str, indent: int) -> tuple[int, bool, bool] | None:
     marker_end = indent + match.end()
     after = rest[match.end() :]
     if not after.strip():
-        return marker_end + 1, False, True
+        return marker_end + 1, None, True
     gap = _indent(" " * marker_end + after)[0] - marker_end
     if gap > _CODE_INDENT:
-        return marker_end + 1, False, False
-    return marker_end + gap, True, False
+        return marker_end + 1, None, False
+    return marker_end + gap, after.lstrip(" \t"), False
 
 
 def _ends_paragraph(rest: str, indent: int, items: list[int]) -> bool:
@@ -152,8 +153,9 @@ def _without_fences(body: str) -> str:
     non-blank line indented less than the item's content. Unclosed at the
     margin, it runs to the end of the page. List items, paragraphs (lazy
     lines included) and headings are followed as markdown-it reads them, so
-    the list items stay open where it keeps them open. Not read: blockquotes,
-    HTML blocks, and a fence or heading on a list item's marker line.
+    the list items stay open where it keeps them open; the rest of a marker
+    line is read as the item's first line, so a fence, heading or nested
+    item can start there (issue 218). Not read: blockquotes and HTML blocks.
     """
     lines = body.splitlines()
     out = list(lines)
@@ -202,9 +204,12 @@ def _without_fences(body: str) -> str:
             continue
         item = _list_item(rest, indent)
         if item is not None:
-            column, in_paragraph, empty = item
+            column, first, empty = item
             if not (empty and i + 1 < len(lines) and not lines[i + 1].strip()):
                 items.append(column)  # an empty item followed by a blank line ends there
+            if first is not None:
+                lines[i] = " " * column + first  # read the rest of the marker line as the item's first line
+                continue
         else:
             in_paragraph = not (_THEMATIC_BREAK_RE.match(rest) or _ATX_HEADING_START_RE.match(rest))
         i += 1
