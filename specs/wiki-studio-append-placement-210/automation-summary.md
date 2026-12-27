@@ -36,10 +36,9 @@ Rendered from the run ledger `.cct/auto-build/wiki-studio-append-placement-210/`
 
 ### Outcome
 
-- Outcome: none recorded (status: finalizing)
-- Can be resumed with `--resume`: not recorded
+- Outcome: landed (status: done)
 - Profile: pr; branch: `feature/wiki-studio-append-placement-210`
-- Pull request: none
+- Pull request: #223 https://github.com/gosha70/wiki-studio/pull/223
 
 ### Phases
 
@@ -71,7 +70,7 @@ None.
 
 ### For a person to do
 
-None.
+- Review and merge PR #223
 
 ### Evidence
 
@@ -81,3 +80,5 @@ None.
 - [build-review.md](collaboration/build-review.md)
 - On the machine that ran it, in `.cct/auto-build/wiki-studio-append-placement-210/`: `state.json`, `events.jsonl`, `phases.tsv`, `phase-1`, `phase-2`, `phase-3`
 <!-- run-report:end -->
+
+Outcome: PR #223 opened (https://github.com/gosha70/wiki-studio/pull/223); merge: not in this profile (pr).
