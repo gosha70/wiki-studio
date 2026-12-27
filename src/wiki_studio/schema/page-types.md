@@ -206,6 +206,55 @@ Required H2 sections:
 The wiki entry point. No required structure beyond grouping links by
 section. Exempt from `sources:` and from the orphan check.
 
+**Section markers (optional).** The root `index.md` may say where
+`promote` puts new entries, with one marker line per page type under
+the heading of that type's section (ADR 0006):
+
+```
+## Workflows
+<!-- wiki-studio: index section for workflow -->
+```
+
+- `<type>` in `<!-- wiki-studio: index section for <type> -->` is a
+  type with a directory of its own: `concept`, `workflow`, `incident`,
+  `decision`, `playbook`, `glossary` or `open-question`. The text is
+  exact (single spaces, case-sensitive) on a line of its own; spaces
+  around it are ignored. A marker in a code span or in fenced code is
+  not a marker.
+- **The section.** A marker belongs to the nearest heading above it,
+  as CommonMark reads headings outside fenced code: an ATX heading
+  (`#` to `######`) or a setext heading (text underlined with `===` or
+  `---`). A `---` line that is not under paragraph text (after a list
+  item, a blank line or a one-line HTML comment such as a marker) is a
+  thematic break, not a heading. The section runs to the next heading
+  of any level, so a subsection ends it, or to the end of the file.
+- **Entries.** At promote, the lines of every `append-index` edit to
+  the root `index.md` are read in edit order and split into entries:
+  an entry starts at a line that begins, after optional spaces, with a
+  list marker (`-`, `*`, `+`, or one to nine digits and `.` or `)`,
+  then a space, a tab or the line end). Any other line stays with the
+  entry before it, so an entry wrapped over several lines lands whole
+  in one place, even when a wrapped line holds a link of its own; a
+  first line with no list marker is an entry of its own.
+- **Where an entry goes.** An entry's type is read from the first
+  directory of its first local link (`workflows/x.md` is `workflow`).
+  An entry whose type has a marker goes after the last non-blank line
+  of that marker's section, so in an empty section it goes directly
+  after the marker. Every other entry (no local link, a link to a
+  root page, or a type with no marker) goes to the end of the file.
+  Entries for one place keep their edit order. When the line after the
+  place is neither blank nor a list item nor a `#` heading (for example
+  an underlined heading's text), one blank line follows the placed lines,
+  here and in `log.md`, so that line does not join the new entry.
+- **No marker, no change.** A root `index.md` with no marker, and
+  every `<dir>/index.md` (such as `glossary/index.md`, where a marker
+  is refused), gets each edit's lines at the end of the file, byte for
+  byte as before. `init` writes no markers; a wiki opts in by adding
+  them. wiki-studio 0.11.0 and older ignore the markers and append at
+  the end.
+- Lint refuses a malformed, repeated or misplaced marker
+  ([`lint-rules.md`](lint-rules.md), rule 7).
+
 ### `overview` — `overview.md` only
 A wiki-root orientation page that explains what the wiki is, who
 maintains it, and how to use it. There is exactly one `overview` page.
@@ -221,6 +270,21 @@ Append-only changelog of wiki edits. One bullet per entry, format:
 ```
 
 Exempt from `sources:` and from the orphan check.
+
+**Newest first (optional).** A root `log.md` that keeps its newest
+entries at the top says so with one marker line, exact as for the
+index markers above (ADR 0006):
+
+```
+<!-- wiki-studio: log newest first -->
+```
+
+With it, the lines of every `append-log` edit of a promote go in, in
+edit order, as one block directly after the marker line, above the
+older entries. Without it, and in every `<dir>/log.md`, they go to the
+end of the file, byte for byte as before. Lint refuses a second log
+marker and a marker in any other `log.md`
+([`lint-rules.md`](lint-rules.md), rule 7).
 
 ## Rules the linter enforces
 

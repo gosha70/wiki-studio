@@ -32,12 +32,14 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from tests import test_placement
 from tests.conftest import run_cli
 from tests.test_approve import ApprovalCase
 from tests.test_revisions import commit_file, make_repo
 from wiki_studio import api, cli, contract, discovery, harness_guidance, lint, promoter, review, revisions, yaml_lite
 from wiki_studio.errors import BackendNotFoundError, IngestError
 from wiki_studio.findings import KIND_SOURCE_REVISION_CHANGED
+from wiki_studio.markers import LOG_MARKER
 from wiki_studio.proposal import PageEdit, is_page_id
 from wiki_studio.review import STATE_APPROVED
 
@@ -760,6 +762,48 @@ class TestLintBeforeProposal(GuidanceCase):
             self.assertEqual(list(Path(temp).iterdir()), [])
         assert result.proposal_dir is not None
         self.assertIn("\n## Related\n\n- None.\n", self.preview(result.proposal_dir))
+
+
+class TestMarkedWiki(GuidanceCase):
+    """Issue 210 (US2): ``propose --harness-edit`` into a wiki whose root index and log carry markers."""
+
+    INDEX_LINE = f"- [Retry skill]({PAGE})"
+    LOG_LINE = "- 2026-12-10 — create retry-skill (workflow): accepted harness edit (skill)"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.hand_edit("index.md", test_placement.MARKED_INDEX)
+        self.hand_edit("log.md", test_placement.MARKED_LOG)
+
+    def test_the_lines_land_by_the_markers(self) -> None:
+        path = self.write_record(record())
+        proposed = run_cli("propose", "--harness-edit", str(path), "--root", str(self.root), cwd=self.root)
+        self.assertEqual(proposed.returncode, 0, proposed.stderr)
+        proposal = Path(proposed.stdout.splitlines()[0])
+        dry = run_cli("promote", str(proposal), "--dry-run", cwd=self.root)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertEqual(
+            dry.stdout.splitlines()[-2:],
+            [
+                f'  placed index.md under "## Workflows": {self.INDEX_LINE}',
+                f"  placed log.md after the log marker: {self.LOG_LINE}",
+            ],
+        )
+        api.promote(proposal, self.paths)
+        index = test_placement.inserted_after(test_placement.MARKED_INDEX, "  Wrapped under it.", self.INDEX_LINE)
+        self.assertEqual(self.live("index.md"), index)
+        self.assertEqual(
+            self.live("log.md"), test_placement.inserted_after(test_placement.MARKED_LOG, LOG_MARKER, self.LOG_LINE)
+        )
+        self.assertEqual(api.lint(self.paths).violations, ())
+
+    def test_a_mistyped_marker_is_refused_by_its_own_check(self) -> None:
+        """The check is a promote dry run, so structural lint refuses the marker (exit 9) before a proposal exists."""
+        typo = "<!-- wiki-studio: index secton for workflow -->"
+        self.hand_edit("index.md", test_placement.MARKED_INDEX.replace(test_placement.WORKFLOW, typo))
+        names = self.proposal_names()
+        self.refused(9, record(), f"unknown wiki-studio marker '{typo}'")
+        self.assertEqual(self.proposal_names(), names)
 
 
 # ── the gate after the path (cases 16-19) ─────────────────────

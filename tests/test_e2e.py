@@ -19,6 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import test_placement
 from tests.conftest import PACKAGE_ROOT, make_repo_layout, packaged_schema_dir, run_cli
 from wiki_studio.paths import WikiPaths
 
@@ -1730,6 +1731,63 @@ class TestE2EQueryCitationValidation(unittest.TestCase):
             ans = q.query("foo")
             self.assertEqual(ans.answer, "")
             self.assertEqual(len(ans.citations), 1)
+
+
+class TestE2EAppendPlacement(unittest.TestCase):
+    """Issue 210 (US2, SC-2): ``propose --from`` a wrapped index entry, then ``promote --dry-run`` and ``promote``.
+
+    ``propose --from`` makes one edit per line of the draft's ``index.md``,
+    stripped, so the wrapped entry arrives as three edits; the markers of
+    ``tests.test_placement.MARKED_INDEX`` and ``MARKED_LOG`` place it whole
+    at the end of ``## Workflows`` and the log line after the log marker.
+    Its own layout, so the module's shared wiki is not touched.
+    """
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="wiki_studio-e2e-placement-")
+        self.root = make_repo_layout(Path(self._tmp.name), with_sample=False)
+        (self.root / "notes.md").write_text("# notes\n", encoding="utf-8")
+        self.wiki = WikiPaths.for_root(self.root).wiki_dir
+        (self.wiki / "index.md").write_text(test_placement.MARKED_INDEX, encoding="utf-8")
+        (self.wiki / "log.md").write_text(test_placement.MARKED_LOG, encoding="utf-8")
+        draft = self.root / "draft"
+        (draft / "workflows").mkdir(parents=True)
+        (draft / "workflows" / "x.md").write_text(test_placement.workflow_page("x"), encoding="utf-8")
+        wrapped = test_placement.WRAPPED_ENTRY
+        (draft / "index.md").write_text(f"{wrapped[0]}\n  {wrapped[1]}\n  {wrapped[2]}\n", encoding="utf-8")
+        (draft / "log.md").write_text(f"{test_placement.LOG_LINE}\n", encoding="utf-8")
+        self.draft = draft
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_the_wrapped_entry_lands_whole_and_the_dry_run_says_where(self) -> None:
+        proposed = run_cli("propose", "--from", str(self.draft), "--name", "placed", cwd=self.root)
+        self.assertEqual(proposed.returncode, 0, proposed.stderr)
+        self.assertEqual(proposed.stdout.count("append-index index.md"), 3, proposed.stdout)
+        proposal = Path(proposed.stdout.splitlines()[0])
+        self.assertEqual(proposal.name, "placed")
+        dry = run_cli("promote", str(proposal), "--dry-run", cwd=self.root)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertEqual(
+            dry.stdout.splitlines()[-2:],
+            [
+                f'  placed index.md under "## Workflows": {test_placement.WRAPPED_ENTRY[0]}',
+                f"  placed log.md after the log marker: {test_placement.LOG_LINE}",
+            ],
+        )
+        self.assertEqual((self.wiki / "index.md").read_text(encoding="utf-8"), test_placement.MARKED_INDEX)
+        real = run_cli("promote", str(proposal), cwd=self.root)
+        self.assertEqual(real.returncode, 0, real.stderr)
+        index = test_placement.inserted_after(
+            test_placement.MARKED_INDEX, "  Wrapped under it.", *test_placement.WRAPPED_ENTRY
+        )
+        log = test_placement.inserted_after(
+            test_placement.MARKED_LOG, test_placement.LOG_MARKER, test_placement.LOG_LINE
+        )
+        self.assertEqual((self.wiki / "index.md").read_text(encoding="utf-8"), index)
+        self.assertEqual((self.wiki / "log.md").read_text(encoding="utf-8"), log)
+        self.assertIn(", 0 violations", run_cli("lint", cwd=self.root).stdout)
 
 
 if __name__ == "__main__":

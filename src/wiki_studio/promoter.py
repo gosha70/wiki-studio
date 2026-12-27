@@ -29,8 +29,10 @@
 #             live page to still have that hash, an update without one is
 #             refused unless compatibility mode is on (then recorded as
 #             unguarded); appends landed on the staged copy of the current
-#             content. A dry run stops here, releases the lock and validates
-#             the staged snapshot outside it (FR-011).
+#             content, those to the root index.md and log.md placed by its
+#             markers after the other edits (``placement``). A dry run stops
+#             here, releases the lock and validates the staged snapshot
+#             outside it (FR-011).
 #   step 1    receipt.json ``committing`` (tracked writes with pre/post sha256,
 #             wiki identity by device and inode), fsynced; a failure here
 #             commits nothing (exit 6)
@@ -109,6 +111,7 @@ from .paths import (
     is_absolute_path,
     resolve_actor,
 )
+from .placement import Placement, edit_lines, place_index, place_log
 from .proposal import (
     PageEdit,
     WikiPatchSet,
@@ -215,6 +218,12 @@ class PromoteResult:
         record for the committed bytes after auto-approval
         (``auto_approve_on_promote``); empty otherwise. Added in 0.7.0 with
         a default.
+    placements : list[Placement]
+        Where the lines appended to the root ``index.md`` and ``log.md``
+        went (ADR 0006): one per index entry, then one per log block, for
+        the dry run and the real run alike; empty when the patch-set appends
+        to neither, and for a promote that applied nothing anew. Added with
+        a default.
     """
 
     applied_paths: list[str]
@@ -224,6 +233,7 @@ class PromoteResult:
     unguarded_paths: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     approved_paths: list[str] = field(default_factory=list)
+    placements: list[Placement] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -620,6 +630,41 @@ def _apply_edit(stage_dir: Path, edit: PageEdit) -> None:
         target.write_text(prefix + suffix, encoding="utf-8")
     else:
         raise PromoteApplyError(f"unknown action {edit.action!r} in edit for {edit.path}")
+
+
+def _apply_edits(stage_dir: Path, edits: list[PageEdit]) -> list[Placement]:
+    """Apply every edit to the staged tree; return where the root appends went (FR-004 to FR-008).
+
+    Each edit is applied in order with :func:`_apply_edit`, except the
+    appends to the root ``index.md`` and ``log.md`` (any spelling of the
+    path): each is checked in its turn, so a missing file fails as before,
+    and their lines are placed after the loop, all appends to one file at
+    once, by :func:`~wiki_studio.placement.place_index` and
+    :func:`~wiki_studio.placement.place_log`. No ``create`` or ``update``
+    reaches those files (``index`` and ``log`` are not promotable), so the
+    markers read are the live ones.
+    """
+    placers = {"append-index": (INDEX_NAME, place_index), "append-log": (LOG_NAME, place_log)}
+    root_appends: dict[str, list[str]] = {}
+    for edit in edits:
+        placer = placers.get(edit.action)
+        if placer is None or posixpath.normpath(edit.path) != placer[0]:
+            _apply_edit(stage_dir, edit)
+            continue
+        target = _wiki_write_target(edit.path, stage_dir)
+        if not target.exists():
+            raise PromoteApplyError(f"{edit.action} edit to {edit.path}: {target.name} does not exist in staged tree.")
+        root_appends.setdefault(edit.action, []).append(edit.new_content)
+    placements: list[Placement] = []
+    for action, (root_file, place) in placers.items():
+        contents = root_appends.get(action)
+        if not contents:
+            continue
+        target = _wiki_write_target(root_file, stage_dir)
+        text, placed = place(target.read_text(encoding="utf-8"), edit_lines(contents))
+        target.write_text(text, encoding="utf-8")
+        placements.extend(placed)
+    return placements
 
 
 def _validate_staged_tree(
@@ -1348,6 +1393,7 @@ def _commit_and_archive(
     started_at: str,
     unguarded: list[str],
     actor: Actor,
+    placements: list[Placement],
 ) -> _Committed:
     """Steps 1 to 4 for a fresh promotion whose stage validated and whose preconditions held."""
     # FR-012: the last look at the live targets before anything is written.
@@ -1395,6 +1441,7 @@ def _commit_and_archive(
         dry_run=False,
         unguarded_paths=list(unguarded),
         warnings=_unguarded_warnings(unguarded),
+        placements=list(placements),
     )
     return _Committed(result, _basis_from(capture.files.get(PLAN_FILE_NAME), receipt))
 
@@ -1568,6 +1615,7 @@ class _StagedDryRun:
 
     patch: WikiPatchSet
     unguarded: list[str]
+    placements: list[Placement]
 
 
 def _promote_locked(
@@ -1617,11 +1665,11 @@ def _promote_locked(
     patch, plan_sha256 = _parse_patch(capture, proposals_dir)
     planned: list[_PlannedWrite] = []
     unguarded: list[str] = []
+    placements: list[Placement] = []
     if patch.edits:
         _validate_before_staging(patch, paths)
         _stage_wiki(handle, paths.wiki_dir, stage_dir)
-        for edit in patch.edits:
-            _apply_edit(stage_dir, edit)
+        placements = _apply_edits(stage_dir, patch.edits)
         # The accepted-proposal archive is staged AFTER the edit loop and
         # BEFORE validation so the validator sees the full tree (including
         # .audit/) and the commit writes it with the patch-set's paths.
@@ -1631,7 +1679,7 @@ def _promote_locked(
             # is held; the staged snapshot is validated by the caller after the
             # lock is released. Nothing is written either way.
             unguarded = _check_preconditions(patch, paths, allow_unguarded_updates=allow_unguarded_updates)
-            return _StagedDryRun(patch=patch, unguarded=unguarded)
+            return _StagedDryRun(patch=patch, unguarded=unguarded, placements=placements)
         # Validation gate. Raises PromoteValidationError on any failure; the
         # wiki tree is unchanged because nothing has been committed yet.
         _validate_staged_tree(stage_dir, paths, patch)
@@ -1653,6 +1701,7 @@ def _promote_locked(
         started_at=started_at,
         unguarded=unguarded,
         actor=actor,
+        placements=placements,
     )
 
 
@@ -1781,6 +1830,7 @@ def promote(
             dry_run=True,
             unguarded_paths=list(outcome.unguarded),
             warnings=[*contract_warnings, *_unguarded_warnings(outcome.unguarded)],
+            placements=list(outcome.placements),
         )
 
 

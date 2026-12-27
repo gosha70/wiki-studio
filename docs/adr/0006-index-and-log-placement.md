@@ -11,7 +11,10 @@
   break is not a heading.
 - Date: 2026-12-26
 - Issue: [#210](https://github.com/gosha70/wiki-studio/issues/210)
-- Implementation: none yet.
+- Implementation: built for issue 210 in `src/wiki_studio/markers.py` (the
+  markers and lint's refusals) and `src/wiki_studio/placement.py` (where
+  promote puts the lines), used by `lint.py` and `promoter.py`; not in a
+  release yet.
 
 ## Context
 
