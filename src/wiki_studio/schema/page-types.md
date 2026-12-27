@@ -242,7 +242,10 @@ the heading of that type's section (ADR 0006):
   of that marker's section, so in an empty section it goes directly
   after the marker. Every other entry (no local link, a link to a
   root page, or a type with no marker) goes to the end of the file.
-  Entries for one place keep their edit order.
+  Entries for one place keep their edit order. When the line after the
+  place is neither blank nor a list item nor a `#` heading (for example
+  an underlined heading's text), one blank line follows the placed lines,
+  here and in `log.md`, so that line does not join the new entry.
 - **No marker, no change.** A root `index.md` with no marker, and
   every `<dir>/index.md` (such as `glossary/index.md`, where a marker
   is refused), gets each edit's lines at the end of the file, byte for

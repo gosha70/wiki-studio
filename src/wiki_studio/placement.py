@@ -34,6 +34,8 @@ WHERE_END_OF_FILE = "end-of-file"
 _NEWLINE = "\n"
 # A list item's first line: optional leading blanks, a bullet or 1-9 digits and ``.`` or ``)``, then a blank or the end.
 _LIST_ITEM_RE = re.compile(r"[ \t]*(?:[-*+]|[0-9]{1,9}[.)])(?:[ \t]|$)")
+# An ATX heading's opening (CommonMark): at most three spaces, one to six ``#``, then whitespace or the line end.
+_ATX_HEADING_RE = re.compile(r" {0,3}#{1,6}(?:[ \t]|$)")
 # The directory of each page type that has one of its own, mapped back to the type.
 _DIR_TYPES: dict[str, str] = {
     directory: page_type for page_type, directory in PAGE_TYPE_DIRS.items() if directory != ROOT_DIR
@@ -104,13 +106,29 @@ def _append_at_end(text: str, lines: list[str]) -> str:
     return prefix + _block(lines)
 
 
+def _needs_blank_after(line: str) -> bool:
+    """Whether inserted lines need a blank line before ``line``, which would otherwise join the last of them.
+
+    A non-blank line that starts neither a list item nor an ATX heading would
+    read as part of the inserted entry (a setext heading's text would lose
+    its heading), so one blank line separates them.
+    """
+    return bool(line.strip()) and not (_LIST_ITEM_RE.match(line) or _ATX_HEADING_RE.match(line))
+
+
 def _insert(text: str, at: dict[int, list[str]]) -> str:
-    """``text`` with ``at[n]``'s lines inserted before its line ``n`` (0-based); at the line count, appended."""
+    """``text`` with ``at[n]``'s lines inserted before its line ``n`` (0-based); at the line count, appended.
+
+    One blank line follows the inserted lines when line ``n`` would
+    otherwise join them (:func:`_needs_blank_after`).
+    """
     parts = text.splitlines(keepends=True)
     pieces: list[str] = []
     for number, part in enumerate(parts):
         if number in at:
             pieces.append(_block(at[number]))
+            if _needs_blank_after(part):
+                pieces.append(_NEWLINE)
         pieces.append(part)
     joined = "".join(pieces)
     tail = at.get(len(parts))

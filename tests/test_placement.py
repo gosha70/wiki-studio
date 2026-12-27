@@ -15,7 +15,7 @@ from tests.conftest import run_cli
 from wiki_studio import api
 from wiki_studio.api import PageAction, PageEdit, Placement
 from wiki_studio.errors import PromoteApplyError
-from wiki_studio.markers import LOG_MARKER
+from wiki_studio.markers import LOG_MARKER, headings
 from wiki_studio.paths import WikiPaths
 from wiki_studio.placement import (
     WHERE_AFTER_LOG_MARKER,
@@ -351,6 +351,32 @@ class TestPlaceIndex(unittest.TestCase):
         fenced = f"## W\n```\n{WORKFLOW}\n```\n"
         self.assertEqual(place_index(fenced, ["- [W](workflows/w.md)"])[0], f"{fenced}- [W](workflows/w.md)\n")
         self.assertEqual(place_index(SECTIONS, []), (SECTIONS, []))
+
+
+class TestBlankLineBeforeText(unittest.TestCase):
+    """Inserted lines get one blank line after them when the next line would otherwise join the new entry."""
+
+    def test_an_underlined_heading_directly_after_the_index_marker_stays_a_heading(self) -> None:
+        index = f"# W\n\n## Concepts\n{CONCEPT}\nSchema\n------\nText.\n"
+        placed, _ = place_index(index, ["- [X](concepts/x.md)"])
+        self.assertEqual(placed, f"# W\n\n## Concepts\n{CONCEPT}\n- [X](concepts/x.md)\n\nSchema\n------\nText.\n")
+        self.assertEqual([h.text for h in headings(placed)], ["# W", "## Concepts", "Schema"])
+
+    def test_an_underlined_heading_directly_after_the_log_marker_stays_a_heading(self) -> None:
+        log = f"# Log\n{LOG_MARKER}\nOlder\n-----\n- 2026-01-01 — old\n"
+        placed, _ = place_log(log, ["- 2026-12-27 — new"])
+        self.assertEqual(placed, f"# Log\n{LOG_MARKER}\n- 2026-12-27 — new\n\nOlder\n-----\n- 2026-01-01 — old\n")
+        self.assertEqual([h.text for h in headings(placed)], ["# Log", "Older"])
+
+    def test_plain_text_directly_after_the_log_marker_does_not_join_the_entry(self) -> None:
+        placed, _ = place_log(f"# Log\n{LOG_MARKER}\nSome plain text.\n", ["- 2026-12-27 — new"])
+        self.assertEqual(placed, f"# Log\n{LOG_MARKER}\n- 2026-12-27 — new\n\nSome plain text.\n")
+
+    def test_no_blank_line_before_a_list_item_an_atx_heading_or_a_blank_line(self) -> None:
+        for after in ("- 2026-01-01 — old", "1. old", "## Older", ""):
+            with self.subTest(after=after):
+                placed, _ = place_log(f"# Log\n{LOG_MARKER}\n{after}\n", ["- new"])
+                self.assertEqual(placed, f"# Log\n{LOG_MARKER}\n- new\n{after}\n")
 
 
 class TestPlaceLog(unittest.TestCase):

@@ -107,7 +107,10 @@ section rule are in `schema/page-types.md`, the `index` and `log` types).
 - **`append-log` to the root `log.md`.** With
   `<!-- wiki-studio: log newest first -->` in the file, the lines of all
   such edits go in as one block directly after the marker, in edit order.
-  Without it they go to the end of the file.
+  Without it they go to the end of the file. In both files, one blank line
+  follows placed lines when the next line is neither blank nor a list item
+  nor a `#` heading, so that line (an underlined heading's text, say) does
+  not join the new entry.
 - **Everything else is unchanged.** A root file with no marker, and every
   `<dir>/index.md` and `<dir>/log.md`, gets each edit's lines at the end,
   byte for byte as before. The format stays version 1 and no writer

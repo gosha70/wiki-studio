@@ -89,20 +89,23 @@ class PageEdit:
     path : str
         Wiki-relative path. For ``create``/``update`` actions, the
         target file path under the wiki directory (e.g.
-        ``concepts/origin-alignment.md``). For ``append-log`` /
-        ``append-index``, the conventional value is ``log.md`` /
-        ``index.md`` respectively.
+        ``concepts/origin-alignment.md``). For ``append-log`` it is
+        ``log.md`` or ``<dir>/log.md``; for ``append-index``, ``index.md``
+        or ``<dir>/index.md`` (``validate_patch_set``).
     action : PageAction
         - ``create``        — new file at ``path``; ``new_content`` is
                               the full markdown including frontmatter.
         - ``update``        — replace existing file at ``path`` with
                               ``new_content``.
-        - ``append-log``    — append ``new_content`` (a one-line entry)
-                              to the bottom of ``log.md``.
-        - ``append-index``  — append ``new_content`` to the appropriate
-                              section of ``index.md`` (the prompt
-                              instructs the backend to format the entry
-                              as a single bullet under the right section).
+        - ``append-log``    — add ``new_content``'s lines to the log:
+                              at the end of the file, or, when the root
+                              ``log.md`` has the log marker, in one block
+                              directly after it (ADR 0006).
+        - ``append-index``  — add ``new_content``'s lines to the index:
+                              at the end of the file, or, in the root
+                              ``index.md``, after the section whose marker
+                              names the type of an entry's first local
+                              link (ADR 0006).
     new_content : str
         The full content for ``create``/``update``, or the entry-line
         text for ``append-*`` actions.
