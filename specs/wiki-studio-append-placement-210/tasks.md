@@ -1,6 +1,7 @@
 # Tasks: appended index and log lines go where the wiki says (issue 210)
 
-<!-- status: draft -->
+<!-- status: approved -->
+<!-- approved-by: gosha70 2026-12-26 (as merged at a46a9d4) -->
 <!-- date: 2026-12-26 -->
 <!-- One `## US<n>:` group = one build phase = one commit. FR tags trace to spec.md. Read first: CLAUDE.md, spec.md, plan.md (facts, approach, decisions, risks), docs/adr/0006-index-and-log-placement.md, src/wiki_studio/promoter.py, src/wiki_studio/lint.py. -->
 <!-- Run per phase: poetry run ruff check src/ tests/ eval/ examples/ conformance/ && poetry run ruff format --check src/ tests/ eval/ examples/ conformance/ && poetry run mypy src/ && poetry run pytest -q --cov=wiki_studio --cov-fail-under=92 -->
@@ -14,7 +15,7 @@
 |---|-----|------|---------|-------|------|
 | 1 | | `markers.py`: the marker reader (FR-001, FR-002) and `marker_problems` (FR-003), pure functions over text that import only `fact_diff` and `schema` (plan, Approach 1); its line in `CLAUDE.md`'s layout list | `src/wiki_studio/markers.py`, `CLAUDE.md` | build | [ ] |
 | 2 | | `lint_wiki` calls `marker_problems` for every file named `index.md` or `log.md` (FR-003) | `src/wiki_studio/lint.py` | build | [ ] |
-| 3 | | Tests: each FR-001 form; FR-002's section rule (a subsection ends a section; a setext heading starts and ends one; `---` after a list item or after a marker line is a thematic break), with the headings compared with `markdown-it-py` on random blocks that include marker lines next to text, `---` and `===`, and the scope written in the test (other HTML blocks left out by name); each FR-003 refusal with its message, the near misses (`<!--wiki-studio:`, `Wiki-Studio`), and the reviewer's stray-backtick example; the backtick and fenced-code passes; a wiki without markers unchanged; `nightly` and a promote dry run refuse a bad marker | `tests/test_markers.py`, `tests/test_lint.py` | build | [ ] |
+| 3 | | Tests: each FR-001 form; FR-002's section rule (a subsection ends a section; a setext heading starts and ends one; `---` after a list item or after a marker line is a thematic break), with the headings compared with `markdown-it-py` on random blocks that include marker lines next to text, `---` and `===`, and the scope written in the test (other HTML blocks left out by name); each FR-003 refusal with its message, the near misses (`<!--wiki-studio:`, `Wiki-Studio`), and the reviewer's stray-backtick example; a code span opened on one line, with a mistyped `<!-- wiki-studio:` marker in the middle of the next line, refused by lint, because code spans are read one line at a time (FR-003); the backtick and fenced-code passes; a wiki without markers unchanged; `nightly` and a promote dry run refuse a bad marker | `tests/test_markers.py`, `tests/test_lint.py` | build | [ ] |
 
 **Checkpoint US1**:
 - [ ] The gate passes; a wiki with no `<!-- wiki-studio:` text lints as at `30fd59b`.

@@ -3,7 +3,8 @@ spec_mode: full
 feature_id: wiki-studio-append-placement-210
 risk_category: feature
 justification: "Changes where promote writes lines into index.md and log.md, files every wiki has and memkernel's export appends to, and adds structural lint rules that can refuse a promote; every wiki without markers must keep today's bytes exactly."
-status: draft
+status: approved
+approved_by: gosha70 2026-12-26 (as merged at a46a9d4)
 date: 2026-12-26
 collaboration_mode: single
 origin:
