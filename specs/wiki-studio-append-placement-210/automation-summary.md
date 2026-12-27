@@ -20,3 +20,7 @@ approved-by: gosha70 2026-12-27 (signed off phase 1 at 78c6300 directly in the b
 Review: PASS (see specs/wiki-studio-append-placement-210/collaboration/build-review-phase-2.md).
 Tasks: every file the task rows name was changed.
 Review range: from 4d23e0aa9d1a, before the phase start, because the tree outside specs/wiki-studio-append-placement-210 changed after the run's last review, at 4d23e0aa9d1a, and before this phase started.
+
+### Phase 3 complete — US3: The contract pages and the release notes (2026-12-27T15:57:02Z)
+Review: PASS (see specs/wiki-studio-append-placement-210/collaboration/build-review-phase-3.md).
+Tasks: every file the task rows name was changed.
