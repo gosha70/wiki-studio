@@ -18,6 +18,17 @@ only after checking that the installed version is the locked one, and never
 falls through to a `wiki-studio` on `PATH`. The lock is at 0.11.0 since
 2026-12-23 (gosha70/code-copilot-team#620).
 
+**What 0.12.0 changes for it.** Nothing until it moves its lock. With
+0.12.0 it can add the layout markers to its wiki's root `index.md` (one
+under each page-type section) and `log.md` (which keeps its newest entries
+at the top), and `promote` then places index and log lines where its
+curator now moves them by hand
+([`patch-set-format.md`](patch-set-format.md)). It must also sync its
+copies of the packaged `page-types.md`, `lint-rules.md` and
+`WIKI_MAINTAINER.md`, which describe the markers, and redo the recorded
+patch its `tests/test-wiki-schema.sh` compares them with. Its harness
+records may use version 2 ([`harness-guidance.md`](harness-guidance.md)).
+
 **The original extraction (wiki-studio 0.5.0).** The rest of this section,
 up to the 0.11.0 paragraph at its end, is the recipe the code was extracted
 with. It is kept as history and describes that step, not the repository
@@ -74,7 +85,7 @@ a tool's guidance can record it as a guidance page:
 renders a `workflows/<slug>.md` page from the accepted-edit record and
 writes a proposal. It never promotes or approves and calls no model; a
 person reviews and promotes it. The record format (0.11.0 reads version 1;
-version 2 is newer than 0.11.0 and is read only by builds after it; the first
+0.12.0 reads versions 1 and 2; the first
 real record, from code-copilot-team PR 614, landed as a page
 with code-copilot-team PR 635) and the review and rollback steps are in
 [`harness-guidance.md`](harness-guidance.md).
@@ -85,6 +96,13 @@ The [memkernel composition quickstart](quickstart-memkernel.md) walks the
 whole loop with executed blocks — retain, export through the gate, a reviewed
 correction, a governed import and a handoff clone — against memkernel 0.6.0.
 The recipes below stay as reference.
+
+**What 0.12.0 changes for it.** No memkernel change is needed. Its gated
+export sends its index and log lines in one `append-index` and one
+`append-log` edit; in a wiki with layout markers, `promote` places them by
+the markers ([`patch-set-format.md`](patch-set-format.md)). Its direct
+writer, used when wiki-studio is not installed, still appends at the end of
+both files.
 
 memkernel's `WikiExporter` writes draft pages in the same schema
 (`status: draft`, the extra keys `memkernel_ref` and `memory_type`, a

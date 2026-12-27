@@ -107,7 +107,7 @@
     or row for details. Keys 1 to 8 open the tabs; the Left and Right arrow keys move through a list or a diagram, and
     Enter selects the focused item. The sources of truth are
     <code>README.md</code> and the pages under <code>docs/</code>; this page was last checked against wiki-studio
-    0.11.0 on December 24, 2026.</p>
+    0.12.0 on December 27, 2026.</p>
 </header>
 <nav id="tabs" role="tablist" aria-label="Sections">
   <button data-tab="overview" role="tab" aria-controls="overview" aria-selected="true" class="on">1. Who does what</button>
@@ -311,6 +311,8 @@ const ACTORS = {
         <ul><li>It takes the wiki lock, so two promotes on one machine do not undo each other.</li>
         <li>It checks each edit against the live page: a <code>create</code> needs the page absent, an
         <code>update</code> needs the live sha256 to equal its <code>base_sha256</code>.</li>
+        <li>It puts appended <code>index.md</code> and <code>log.md</code> lines at the end of the file, or where
+        the wiki's layout markers say (from 0.12.0).</li>
         <li>It lints the staged tree before it writes, and restores every touched file if a write fails.</li></ul>
         <p class="muted">It is serialised and rolled back on failure. It is not crash-safe across files.</p>` },
   wiki: { x: 510, y: 355, w: 160, name: 'The wiki', sub: 'knowledge/wiki', c: 'wiki',
@@ -318,7 +320,10 @@ const ACTORS = {
         <code>decisions/</code>, <code>concepts/</code>, <code>workflows/</code>, <code>incidents/</code>,
         <code>playbooks/</code>, <code>glossary/</code> and <code>open-questions/</code>.</p>
         <p>Every page has frontmatter (<code>page_type</code>, <code>slug</code>, <code>title</code>,
-        <code>status</code>, <code>last_reviewed</code>, <code>sources</code>) and is linked from the index.</p>` },
+        <code>status</code>, <code>last_reviewed</code>, <code>sources</code>) and is linked from the index.</p>
+        <p>The root <code>index.md</code> and <code>log.md</code> may carry layout markers, HTML comments that say
+        which section takes each page type's index lines and that the log keeps its newest entries first. See
+        "Index and log lines in their place" in tab 7.</p>` },
   audit: { x: 710, y: 355, w: 140, name: 'Audit records', sub: '.audit/ in the wiki', c: 'audit',
     d: `<p>What the gate and the approver leave behind:</p>
         <ul><li><code>.audit/proposals/&lt;name&gt;/</code>: the archive of each promoted proposal.</li>
@@ -445,7 +450,9 @@ EOF
 printf '%s\\n' '- [Deploy window](decisions/deploy-window.md) — when a release may ship.' > drafts/deploy-window/index.md
 printf '%s\\n' '- 2026-11-03 — recorded the deploy-window decision.' > drafts/deploy-window/log.md`)}
       <p class="muted">The full page, with its four sections, is in <code>docs/quickstart.md</code>. Without the
-      <code>index.md</code> line the promote is refused (exit 9): a page must be reachable from the index.</p>` },
+      <code>index.md</code> line the promote is refused (exit 9): a page must be reachable from the index. The
+      gate adds the two lines at the end of <code>index.md</code> and <code>log.md</code>, or, in a wiki with
+      layout markers, in their place.</p>` },
   { t: 'Propose and promote', who: ['cli', 'prop', 'gate', 'wiki'], d: `${pre('wiki-studio propose --from drafts/deploy-window --promote --by you')}
       <p><code>propose --from</code> turns the draft into a proposal directory, with no model.
       <code>--promote</code> applies it through the gate at once. Without it, the proposal waits for
@@ -497,7 +504,10 @@ const GATE = [
   { id: 'dry', t: 'Dry run', who: ['you', 'gate'],
     d: `${pre('wiki-studio promote <proposal-dir> --dry-run')}<p>Takes the lock, stages the edits, checks them
         against the live wiki, releases the lock and lints the staged tree. It writes nothing. It is point-in-time
-        evidence: a real promote checks again.</p>` },
+        evidence: a real promote checks again.</p>
+        <p>It lists the files it would write, then where each appended <code>index.md</code> entry and
+        <code>log.md</code> block would go: under a heading, after the log marker, or at the end of the file.</p>
+        ${pre('dry-run: staged snapshot validated; would apply 3 edit(s); wiki tree unchanged (point-in-time evidence: a real promote checks again).\n  + decisions/deploy-window.md\n  + index.md\n  + log.md\n  placed index.md at the end of the file: - [Deploy window](decisions/deploy-window.md) — when a release may ship.\n  placed log.md at the end of the file: - 2026-11-03 — recorded the deploy-window decision.')}` },
   { id: 'stale', only: 'stale', fail: true, t: 'Refused at the dry run: the page changed (exit 9)', who: ['gate', 'wiki'],
     d: `<p>The live page is no longer the revision the update was drafted from. The dry run names the page and both
         hashes and exits 9; a promote without a dry run is refused the same way, and writes nothing. Read the page
@@ -518,13 +528,14 @@ const GATE = [
     d: `<p>The whole wiki, with the edits applied, is validated page by page and by the structural linter before
         anything is written. A failure exits 9 and the wiki is unchanged.</p>` },
   { id: 'commit', t: 'Write the pages', who: ['gate', 'wiki'],
-    d: `<p>Only the paths the proposal names are written. If a write fails, every file the promote touched is
-        restored to its previous bytes (exit 10).</p>` },
+    d: `<p>Only the paths the proposal names are written; appended index and log lines go where the dry run said.
+        If a write fails, every file the promote touched is restored to its previous bytes (exit 10).</p>` },
   { id: 'archive', t: 'Receipt and archive', who: ['gate', 'audit', 'prop'],
     d: `<p>The proposal's archive is written under <code>.audit/proposals/&lt;name&gt;/</code>, a
         <code>receipt.json</code> records the outcome, and the proposal directory moves to
         <code>.applied/</code>. Promoting the same directory again finishes an interrupted archive and never applies
-        an edit twice.</p>${pre('applied 1 edit(s) from <name>; archived to .../.applied/<name>.\n  + knowledge/wiki/decisions/deploy-window.md')}` },
+        an edit twice.</p>${pre('applied 3 edit(s) from <name>; archived to .../.applied/<name>.\n  + knowledge/wiki/decisions/deploy-window.md\n  + knowledge/wiki/index.md\n  + knowledge/wiki/log.md\naudit archive: 2 file(s)\n  + knowledge/wiki/.audit/proposals/<name>/plan.json\n  + knowledge/wiki/.audit/proposals/<name>/proposal.md')}
+        <p>The count is the wiki files written, the same number the dry run gives; the archive is listed apart.</p>` },
   { id: 'auto', only: 'auto', t: 'Policy approves the page at once', who: ['gate', 'audit'],
     d: `<p>With <code>auto_approve_on_promote</code> in the wiki's manifest, the promote records an approval for
         each page it wrote, in a separate step after the commit. The default policy does not do this.</p>` },
@@ -706,7 +717,8 @@ function drawTools(keep) {
 /* ---------- 6. Health ---------- */
 const HEALTH = [
   { n: 'A', t: '<code>lint</code>: is the structure valid?', who: ['cli', 'wiki'], d: `${pre('wiki-studio lint\nwiki-studio lint --health --strict')}
-      <p>Frontmatter, page type, slug, placement, links and reachability from the index. Structural violations are
+      <p>Frontmatter, page type, slug, placement, links, reachability from the index, and the layout markers of
+      <code>index.md</code> and <code>log.md</code> (a mistyped, repeated or misplaced one). Structural violations are
       always fatal (exit 1). <code>--health</code> adds the knowledge-health checks as warnings (exit 0), and
       <code>--strict</code> makes them fatal too: that pair is the CI gate.</p>` },
   { n: 'B', t: '<code>findings</code>: what needs a curator?', who: ['cli', 'wiki', 'git'], d: `${pre('wiki-studio findings\nwiki-studio findings --json')}
@@ -757,7 +769,7 @@ const RECIPES = [
   { t: 'Wiki Studio behind memkernel', who: ['mem', 'prop', 'gate'], d: `<p>memkernel retains memory and exports
       draft pages; they land through <code>propose</code> and the gate like any other change. A reviewed correction
       then reaches the next session through a governed import.</p>
-      ${pre("pip install 'memkernel[wiki]==0.6.0' 'wiki-studio==0.11.0'")}
+      ${pre("pip install 'memkernel[wiki]==0.6.0' 'wiki-studio==0.12.0'")}
       <p>The whole loop, with executed blocks: <code>docs/quickstart-memkernel.md</code>. The tested version pairs:
       <code>docs/compatibility.md</code>.</p>` },
   { t: 'Pages you compose in code', who: ['cli', 'prop', 'gate'], d: `<p>A script or an exporter hands its pages to
@@ -768,10 +780,24 @@ const RECIPES = [
       Wiki Studio renders a <code>workflows/&lt;slug&gt;.md</code> page that cites the edited file, the task and the
       evidence, lints it and writes a proposal. It never promotes, never approves and calls no model.</p>
       ${pre('wiki-studio propose --harness-edit record.json')}
-      <p>wiki-studio 0.11.0 reads version 1 of the record; version 2 is newer than 0.11.0 and is read only by builds
-      after it. A real accepted edit has used the record. The format, the review steps and
-      the rollback procedure:
+      <p>wiki-studio 0.11.0 reads version 1 of the record, and 0.12.0 reads versions 1 and 2. Version 2 allows a
+      title with a colon and adds the same edit's other copies (<code>harness_copies</code>), a review date
+      (<code>reviewed_on</code>) and a revisit line (<code>revisit_when</code>). A real accepted edit has used the
+      record. The format, the review steps and the rollback procedure:
       <code>docs/harness-guidance.md</code>.</p>` },
+  { t: 'Index and log lines in their place', who: ['you', 'gate', 'wiki'], d: `<p>By default the gate adds
+      appended lines at the end of <code>index.md</code> and <code>log.md</code>. From 0.12.0 a wiki can say where
+      they go, with one marker line under each section of its root <code>index.md</code> and one in its root
+      <code>log.md</code>:</p>
+      ${pre('## Decisions\n<!-- wiki-studio: index section for decision -->\n\n- [Deploy window](decisions/deploy-window.md) — when a release may ship.')}
+      ${pre('# Wiki log\n\n<!-- wiki-studio: log newest first -->\n- 2026-11-03 — recorded the deploy-window decision.')}
+      <p>An index entry goes after the last line of the section whose marker names the type of its first link
+      (<code>decisions/</code> is <code>decision</code>), and a wrapped entry moves as one block. Log lines go
+      directly after the log marker. The dry run says where:</p>
+      ${pre('  placed index.md under "## Decisions": - [Release freeze](decisions/release-freeze.md) — when nothing ships.\n  placed log.md after the log marker: - 2026-12-27 — recorded the release-freeze decision.')}
+      <p>Lint refuses a mistyped, repeated or misplaced marker. wiki-studio 0.11.0 and older ignore the markers
+      and add lines at the end; <code>info</code> lists the <code>append-placement</code> capability. The rules:
+      <code>docs/patch-set-format.md</code> and ADR 0006.</p>` },
   { t: 'A wiki in CI', who: ['cli', 'wiki'], d: `<p>Fail the build on a structural violation or a health finding:</p>
       ${pre('pip install wiki-studio\nwiki-studio lint --health --strict')}
       <p>Run <code>wiki-studio nightly --report &lt;path&gt;</code> on a schedule for the report; its exit code is 0

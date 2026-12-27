@@ -13,8 +13,8 @@
 - Issue: [#210](https://github.com/gosha70/wiki-studio/issues/210)
 - Implementation: built for issue 210 in `src/wiki_studio/markers.py` (the
   markers and lint's refusals) and `src/wiki_studio/placement.py` (where
-  promote puts the lines), used by `lint.py` and `promoter.py`; not in a
-  release yet.
+  promote puts the lines), used by `lint.py` and `promoter.py`; released in
+  0.12.0.
 
 ## Context
 
