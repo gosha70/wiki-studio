@@ -66,6 +66,7 @@ from .paths import (
     MANIFEST_NAME,
     WikiPaths,
 )
+from .placement import WHERE_AFTER_LOG_MARKER, WHERE_UNDER, Placement
 from .wikilock import lock_path_for
 
 # Exit codes new in Phase 0.
@@ -289,8 +290,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Take the wiki lock, stage the wiki with the edits, check the revision preconditions against "
         "the live wiki, release the lock, then validate the staged copy. Writes no wiki content, no "
-        "receipt and no proposal change. The result is point-in-time evidence: a real promote checks "
-        "again. Exits 0 on a clean stage.",
+        "receipt and no proposal change. It prints the files it would write, then where each entry "
+        "appended to the root index.md and each log block appended to the root log.md would go. The result "
+        "is point-in-time evidence: a real promote checks again. Exits 0 on a clean stage.",
     )
     p_promote.add_argument(
         "--allow-out-of-repo",
@@ -756,6 +758,15 @@ def _print_promote_warnings(result: api.PromoteResult) -> None:
         print(f"warning: {warning}", file=sys.stderr)
 
 
+def _placed_where(placement: Placement) -> str:
+    """Where a dry run says an index entry or log block goes (ADR 0006)."""
+    if placement.where == WHERE_UNDER:
+        return f'under "{placement.heading}"'
+    if placement.where == WHERE_AFTER_LOG_MARKER:
+        return "after the log marker"
+    return "at the end of the file"
+
+
 def _do_promote(args: argparse.Namespace) -> int:
     """Phase 2: patch-set application under the wiki lock — the only writer to the wiki directory."""
     paths = _paths_from_args(args)
@@ -778,6 +789,8 @@ def _do_promote(args: argparse.Namespace) -> int:
         )
         for p in staged:
             print(f"  + {p}")
+        for placement in result.placements:
+            print(f"  placed {placement.path} {_placed_where(placement)}: {placement.first_line}")
         return 0
     if not result.applied_paths:
         print(f"no-op: {args.proposal_dir.name} already applied (no changes to write).")

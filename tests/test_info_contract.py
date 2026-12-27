@@ -12,7 +12,7 @@ import sqlite3
 from unittest import mock
 
 from tests.test_manifest import EMPTY_SHA256, ManifestCase, decision_edit
-from wiki_studio import __version__, api, discovery, lint, paths, promoter, schema, wikilock
+from wiki_studio import __version__, api, discovery, lint, paths, placement, promoter, schema, wikilock
 from wiki_studio.cli import _VERBS
 from wiki_studio.contract import CAPABILITIES, FORMATS, MANIFEST_INSTRUCTION
 from wiki_studio.proposal import PageEdit
@@ -89,6 +89,7 @@ class TestApiInfo(ManifestCase):
                 "gate-check",
                 "harness-guidance",
                 "similar-lookup",
+                "append-placement",
             ),
         )
         self.assertEqual(
@@ -246,6 +247,11 @@ class TestAdvertisedContract(ManifestCase):
                 callable(api.propose_guidance) and "harness_edit" in data["formats"] and "propose" in _VERBS
             ),
             "similar-lookup": lambda: callable(api.similar) and "similar" in _VERBS,
+            "append-placement": lambda: (
+                "placements" in {f.name for f in dataclasses.fields(api.PromoteResult)}
+                and callable(placement.place_index)
+                and callable(placement.place_log)
+            ),
         }
         for capability in CAPABILITIES:
             with self.subTest(capability):

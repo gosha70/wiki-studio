@@ -91,6 +91,7 @@ from .lint import lint_wiki, list_pages
 from .nightly import DEFAULT_MAX_PROPOSALS, NightlyResult
 from .nightly import run as _nightly_run
 from .paths import CONTAIN_SYMLINK, ContainmentError, contain, is_absolute_path, resolve_actor
+from .placement import Placement
 from .promoter import (
     DEFAULT_WIKI_TITLE,
     INDEX_NAME,
@@ -166,6 +167,7 @@ __all__ = [
     "RankerConfig",
     "InfoResult",
     "InitResult",
+    "Placement",
     "PromoteResult",
     "QueryAnswer",
     "QueryResult",
@@ -831,6 +833,13 @@ def promote(
     page whose live bytes still match the committed ones is then approved
     under that actor (drafts never); ``PromoteResult.approved_paths`` lists
     them and a skipped page is a warning, never a failed promotion.
+
+    The lines appended to the root ``index.md`` and ``log.md`` are placed by
+    the wiki's markers (ADR 0006): an index entry after the last line of the
+    section its page type's marker names, the log lines directly after the
+    log marker, and anything else at the end of the file, as before.
+    ``PromoteResult.placements`` says where each index entry and log block
+    went, for the dry run and the real run alike.
 
     Raises ``SourceMissingError`` when the directory does not exist,
     ``PathOutsideRootError`` when it lies outside the root without
