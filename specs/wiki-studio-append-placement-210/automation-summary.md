@@ -2,3 +2,16 @@
 ### Phase 1 complete — US1: Markers are read and checked (2026-12-27T03:53:11Z)
 Review: PASS (see specs/wiki-studio-append-placement-210/collaboration/build-review-phase-1.md).
 Tasks: every file the task rows name was changed.
+
+## Milestone checkpoint — after phase 1 (US1: Markers are read and checked)
+
+Paused 2026-12-27T03:53:13Z for batched manual testing + retro.
+
+- [ ] Manual testing of phases up to 1 complete
+- [ ] Retro notes recorded
+
+To resume: append a line 'approved-by: <name> <date>' below, then run:
+`scripts/auto-build-loop.sh wiki-studio-append-placement-210 --resume`
+
+<!-- checkpoint-after-phase: 1 -->
+approved-by: gosha70 2026-12-27 (signed off phase 1 at 78c6300 directly in the builder session, after the review fix for multi-line comments)
