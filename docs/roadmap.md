@@ -180,6 +180,12 @@ was shaped and bet on as its own cycle, and is recorded in
   `api.gate_check` checks every landed page against the gate's own records.
   `propose --harness-edit` turns an accepted harness edit into a proposed
   guidance page. The MCP adapter refuses unknown tool arguments.
+- **0.12.0 (2026-12-27): record version 2 and layout markers.** The
+  accepted-edit record gains version 2 (titles with a colon, the same
+  edit's other copies, a review date, a revisit line). A wiki can mark in
+  its root `index.md` and `log.md` where `promote` puts appended lines,
+  and the dry run shows where. Page titles keep their quote characters, and
+  fenced code is read as CommonMark reads it inside lists.
 
 None of this changed the product decision or the out-of-scope list below.
 Every addition is model-free or propose-only, and the promote gate is still
@@ -193,18 +199,15 @@ is one, is stated here by the owner. The open ends that already exist:
 - **Launch-sequence steps 3 and 4** (the pilot with three teams; the
   adapter in registries) are not recorded as done.
 - **A Kiro host run.** Claude Code has recorded host runs for 0.8.0 and
-  0.11.0 (`conformance/runs/`); Kiro is documented and has none
-  ([issue 199](https://github.com/gosha70/wiki-studio/issues/199)).
-- **The harness-edit record, version 2, is not released.** A real accepted
-  edit has used the record: code-copilot-team PR 614's skill change, landed
-  as a page with code-copilot-team PR 635 on 2026-12-24. What it found is
-  version 2, which the package reads beside version 1 but no release
-  carries yet
-  ([issue 203](https://github.com/gosha70/wiki-studio/issues/203)).
+  0.11.0 (`conformance/runs/`); Kiro is documented and has none.
+  [Issue 199](https://github.com/gosha70/wiki-studio/issues/199) was closed
+  on 2026-12-27 without one; a Kiro run can be recorded later under a new
+  issue.
 - **Adoption downstream.** code-copilot-team moved to 0.11.0 on 2026-12-23
-  (gosha70/code-copilot-team#620, closed). memkernel's check against 0.11.0
-  is open:
-  [gosha70/memkernel#205](https://github.com/gosha70/memkernel/issues/205).
+  (gosha70/code-copilot-team#620, closed), and memkernel's check against
+  0.11.0 was closed on 2026-12-25
+  ([gosha70/memkernel#205](https://github.com/gosha70/memkernel/issues/205)).
+  Neither has moved to 0.12.0.
 
 ## Evidence
 
@@ -301,3 +304,4 @@ crash-safe multi-file transactions unless a deployment need justifies them.
 - 2026-12-23: 0.11.0. "After Release C" and "What is open" added to this
   page (issue 198). The three planned releases were complete with 0.8.0;
   launch-sequence steps 3 and 4 are still open.
+- 2026-12-27: 0.12.0, record version 2 and layout markers.

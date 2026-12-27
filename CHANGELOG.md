@@ -4,7 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
 ## [0.12.0] — 2026-12-27
+
+A feature release: the accepted-edit record gets version 2 (titles with a
+colon, the same edit's other copies, a review date, a revisit line), and a
+wiki can say with marker lines in its root `index.md` and `log.md` where
+`promote` puts appended lines; the dry run shows where each lands. It also
+keeps a page title's quote characters, reads fenced code as CommonMark does
+inside lists, and makes `promote`'s dry run and real run count the same
+files. Read "Upgrade notes" before upgrading.
 
 ### Added
 

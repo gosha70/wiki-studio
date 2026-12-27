@@ -394,6 +394,10 @@ no model. `<dir>` is laid out like the wiki: `decisions/<slug>.md`,
 `concepts/<slug>.md` and so on are pages (a `create`, or an `update` when the
 wiki already has that path, `glossary/index.md` included); `<dir>/index.md`
 and `<dir>/log.md` hold the lines to append, one per line, never a page.
+`promote` adds those lines at the end of the file or, in a wiki whose root
+`index.md` and `log.md` carry layout markers (from 0.12.0), where the
+markers say; `promote --dry-run` prints where each lands
+([`docs/patch-set-format.md`](docs/patch-set-format.md)).
 
 | Flag | Effect |
 |---|---|
