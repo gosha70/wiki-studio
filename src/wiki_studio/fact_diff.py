@@ -155,6 +155,21 @@ class Heading(NamedTuple):
     text: str
 
 
+def _comment_end(lines: list[str], start: int, item_column: int | None) -> int:
+    """The index after the HTML comment that opens at line ``start``, as CommonMark reads it.
+
+    It runs to the first line holding ``-->``, the opening line included, or
+    to the end of its list item (the first line indented less than
+    ``item_column``) or of the body. Nothing inside it is read as a block.
+    """
+    for j in range(start, len(lines)):
+        if j > start and item_column is not None and _indent(lines[j])[0] < item_column:
+            return j
+        if "-->" in lines[j]:
+            return j + 1
+    return len(lines)
+
+
 def _without_fences(body: str) -> str:
     """The body with fenced code blocks blanked out (line count kept), as :func:`_scan_blocks` reads them."""
     out = body.splitlines()
@@ -177,8 +192,9 @@ def _scan_blocks(body: str, *, comments: bool = False) -> tuple[list[tuple[int, 
     the list items stay open where it keeps them open; the rest of a marker
     line is read as the item's first line, so a fence, heading or nested
     item can start there (issue 218). Not read: blockquotes and HTML blocks,
-    except that with ``comments`` a one-line HTML comment ends a paragraph
-    and is not paragraph text (issue 210).
+    except that with ``comments`` an HTML comment, one line or several, is
+    read as CommonMark reads it (issue 210): it ends a paragraph, and
+    nothing inside it is a heading, a fence or paragraph text.
     """
     lines = body.splitlines()
     fences: list[tuple[int, int]] = []
@@ -195,7 +211,7 @@ def _scan_blocks(body: str, *, comments: bool = False) -> tuple[list[tuple[int, 
             continue
         indent, start = _indent(line)
         rest = line[start:]
-        comment = comments and rest.startswith("<!--") and "-->" in rest
+        comment = comments and rest.startswith("<!--")
         if in_paragraph:
             depth = indent - (items[-1] if items else 0)
             if _SETEXT_UNDERLINE_RE.match(rest) and 0 <= depth < _CODE_INDENT:
@@ -230,6 +246,9 @@ def _scan_blocks(body: str, *, comments: bool = False) -> tuple[list[tuple[int, 
             fences.append((i, close))
             i = close
             continue
+        if comment:
+            i = _comment_end(lines, i, base if items else None)
+            continue
         item = _list_item(rest, indent)
         if item is not None:
             column, first, empty = item
@@ -240,7 +259,7 @@ def _scan_blocks(body: str, *, comments: bool = False) -> tuple[list[tuple[int, 
                 continue
         elif _ATX_HEADING_START_RE.match(rest):
             headings.append(Heading(i, i + 1, rest.strip()))
-        elif not (comment or _THEMATIC_BREAK_RE.match(rest)):
+        elif not _THEMATIC_BREAK_RE.match(rest):
             in_paragraph = True
             paragraph_start = i
         i += 1

@@ -86,6 +86,17 @@ class TestSections(unittest.TestCase):
                     self.assertEqual(_heading_texts(f"## C\ntext\n{comment}\n{underline}\n- b\n"), ["## C"])
         self.assertEqual(index_markers(f"## C\n{CONCEPT}\n---\n- b\n"), {"concept": MarkerAt(2, "## C", 4)})
 
+    def test_a_commented_out_heading_does_not_end_the_section(self) -> None:
+        """A multi-line HTML comment is one block, as CommonMark reads it: ``## Old`` inside it is no heading."""
+        text = f"## C\n{CONCEPT}\n\n- a\n<!--\n## Old\n- old\n-->\n- b\n\n## W\n{WORKFLOW}\n"
+        self.assertEqual(_heading_texts(text), ["## C", "## W"])
+        expected = {"concept": MarkerAt(2, "## C", 10), "workflow": MarkerAt(12, "## W", 12)}
+        self.assertEqual(index_markers(text), expected)
+        in_item = f"## C\n{CONCEPT}\n- a\n  <!-- dropped\n  ## Old\n  -->\n- b\n"
+        self.assertEqual(index_markers(in_item), {"concept": MarkerAt(2, "## C", 7)})
+        unclosed = f"## C\n{CONCEPT}\n<!-- never closed\n## Old\n```\n"
+        self.assertEqual(index_markers(unclosed), {"concept": MarkerAt(2, "## C", 5)})
+
     def test_a_comment_after_text_on_its_line_is_text(self) -> None:
         self.assertEqual(_heading_texts("Concepts <!-- note -->\n---\n"), ["Concepts <!-- note -->"])
 
@@ -100,13 +111,21 @@ class TestHeadingsAgainstCommonMark(unittest.TestCase):
     The scope is that of ``test_fact_diff.TestFencesAgainstCommonMark``, whose
     line generator is reused (list items, fences, ATX headings, setext
     underlines, thematic breaks, text, lazy lines, indents with tabs), plus
-    one-line HTML comments, the markers among them, alone, with a tail or
-    after a list marker, next to more text, ``---`` and ``===`` lines. Left
-    out by name, because ``headings`` does not read them: blockquotes, link
-    reference definitions, and every HTML block but the one-line comment.
+    HTML comments of one line, the markers among them, alone, with a tail or
+    after a list marker, next to more text, ``---`` and ``===`` lines, and
+    multi-line HTML comments: an opening line (alone, after a list marker, or
+    a marker left unclosed), lines that would be a heading, a fence, a list
+    item, an underline or text outside a comment, blank lines, and closing
+    lines, so comments open and close inside list items, across blank lines
+    and at the end of the block. Left out by name, because ``headings`` does
+    not read them: blockquotes, link reference definitions, and every HTML
+    block but the comment.
     """
 
     COMMENTS = (CONCEPT, LOG_MARKER, "<!-- note -->", "<!-- note --> tail")
+    OPENINGS = ("<!--", "<!-- start", "<!-- wiki-studio: index section for concept")
+    INSIDE = ("## Old", "# Gone", "```", "text", "---", "", "- item", "Old", "===")
+    CLOSINGS = ("-->", "end -->", "  -->", "x --> tail")
     SEEDS = range(8)
     BLOCKS_PER_SEED = 2500
 
@@ -116,8 +135,14 @@ class TestHeadingsAgainstCommonMark(unittest.TestCase):
         if kind < 0.5:
             return test_fact_diff.TestFencesAgainstCommonMark.line(rng)
         indent = " " * rng.choice([0, 0, 0, 1, 2, 3, 4, 6])
-        if kind < 0.7:
+        if kind < 0.6:
             return indent + rng.choice(["", "", "- ", "* ", "1. "]) + rng.choice(cls.COMMENTS)
+        if kind < 0.68:
+            return indent + rng.choice(["", "- ", "1. "]) + rng.choice(cls.OPENINGS)
+        if kind < 0.76:
+            return indent + rng.choice(cls.INSIDE)
+        if kind < 0.82:
+            return indent + rng.choice(cls.CLOSINGS)
         return indent + rng.choice(["---", "---", "===", "text", "more words"])
 
     def test_random_blocks_match_markdown_it(self) -> None:
