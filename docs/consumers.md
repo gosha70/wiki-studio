@@ -74,7 +74,7 @@ a tool's guidance can record it as a guidance page:
 renders a `workflows/<slug>.md` page from the accepted-edit record and
 writes a proposal. It never promotes or approves and calls no model; a
 person reviews and promotes it. The record format (0.11.0 reads version 1;
-version 2 is newer than 0.11.0 and is read only by builds after it; the first
+0.12.0 reads versions 1 and 2; the first
 real record, from code-copilot-team PR 614, landed as a page
 with code-copilot-team PR 635) and the review and rollback steps are in
 [`harness-guidance.md`](harness-guidance.md).

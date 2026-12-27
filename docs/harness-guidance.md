@@ -12,9 +12,9 @@ it; wiki-studio reads it and drafts a proposal from it. Version 1 ships from
 `auto-build-loop` skill: the page was proposed, promoted and linted, and
 landed in that repository's wiki with code-copilot-team PR 635 on
 2026-12-24. What that use found is
-[version 2](#the-accepted-edit-record-version-2). Version 2 is newer than
-0.11.0: 0.11.0 reads version 1 only and refuses a version 2 record, and the
-package built from this repository after 0.11.0 reads versions 1 and 2. A
+[version 2](#the-accepted-edit-record-version-2), which ships from 0.12.0:
+0.11.0 reads version 1 only and refuses a version 2 record, and 0.12.0 reads
+versions 1 and 2. A
 version 1 record keeps working unchanged. It is not a proposal for the
 shared patch schema of the harness epic, which does not exist yet. When that
 schema exists, it gets its own reader here (see the mapping below).
@@ -352,9 +352,8 @@ name a page that exists in the wiki, or lint refuses the proposal (exit 9).
 ## The accepted-edit record, version 2
 
 This section is the contract for version 2, written and reviewed before the
-code that reads it. Version 2 is newer than 0.11.0, which reads version 1
-only and refuses a version 2 record; the package built from this repository
-after 0.11.0 reads versions 1 and 2
+code that reads it. Version 2 ships from 0.12.0. 0.11.0 reads version 1
+only and refuses a version 2 record; 0.12.0 reads versions 1 and 2
 ([The versions read](#the-versions-read)).
 
 ### What changed and why
