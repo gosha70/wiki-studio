@@ -2,7 +2,8 @@
 spec_mode: full
 feature_id: wiki-studio-append-placement-210
 risk_category: feature
-status: draft
+status: approved
+approved_by: gosha70 2026-12-26 (as merged at a46a9d4)
 date: 2026-12-26
 ---
 
