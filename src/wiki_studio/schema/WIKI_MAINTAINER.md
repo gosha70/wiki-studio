@@ -98,10 +98,21 @@ For every new page or update:
    approved (see the approve step).
 7. **Link.** Put the line that links the page from the wiki's index
    in `<dir>/index.md`, under the correct section. A page that is not
-   reachable from `index.md` is invisible.
+   reachable from `index.md` is invisible. When the wiki's root
+   `index.md` has a marker for the page's type
+   (`<!-- wiki-studio: index section for workflow -->` under
+   `## Workflows`, see [`page-types.md`](page-types.md)), `promote`
+   puts the line at the end of that section; otherwise it goes to the
+   end of the file. Start each entry with a list marker (`- `): a line
+   that does not start one stays with the entry above it, so a wrapped
+   entry lands whole. `promote --dry-run` prints where each entry goes
+   (`placed index.md under "## Workflows": …`).
 8. **Log.** Put the log line, in its fixed form
    `- YYYY-MM-DD — <verb> <slug> (<page-type>): <one-line why>`, in
-   `<dir>/log.md`.
+   `<dir>/log.md`. When the root `log.md` has the marker
+   `<!-- wiki-studio: log newest first -->`, `promote` puts the log
+   lines directly after it; otherwise they go to the end of the file.
+   The dry run shows which (`placed log.md after the log marker: …`).
 9. **Who approves.** Decide this before you propose, because the
    `--promote` choice at step 10 depends on it. Approval is reserved
    for a person in either of two cases. First, the project's

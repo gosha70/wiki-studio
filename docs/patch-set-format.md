@@ -88,6 +88,50 @@ append for `append-index` and `append-log`. A curator may edit the preview
 files before promoting; `promote` records the difference against
 `.ingest-snapshot/` as `curator-delta.md` in the audit archive.
 
+### Where appended lines land
+
+An append carries only its lines; where they go is read at promote time
+from the wiki's own root `index.md` and `log.md`
+(`docs/adr/0006-index-and-log-placement.md`; the marker forms and the
+section rule are in `schema/page-types.md`, the `index` and `log` types).
+
+- **`append-index` to the root `index.md`.** The lines of all such edits
+  are taken in edit order (each edit's content split into lines) and
+  split into entries, each starting at a list-marker line (`-`, `*`, `+`,
+  `1.`, `1)`); any other line stays with the entry before it. An entry
+  whose first local link points into a type's directory (`workflows/x.md`)
+  goes after the last non-blank line of the section under
+  `<!-- wiki-studio: index section for workflow -->`, when the file has
+  that marker. Every other entry goes to the end of the file. memkernel's
+  one edit of many lines is read the same way.
+- **`append-log` to the root `log.md`.** With
+  `<!-- wiki-studio: log newest first -->` in the file, the lines of all
+  such edits go in as one block directly after the marker, in edit order.
+  Without it they go to the end of the file.
+- **Everything else is unchanged.** A root file with no marker, and every
+  `<dir>/index.md` and `<dir>/log.md`, gets each edit's lines at the end,
+  byte for byte as before. The format stays version 1 and no writer
+  changes. wiki-studio 0.11.0 and older ignore the markers; `info` lists
+  the `append-placement` capability when a build places lines.
+
+`promote --dry-run` prints, after its `would apply` and `  + <path>`
+lines, one line per index entry and one per log block: the file, where
+the lines go, and the entry's or block's first line.
+
+```
+  placed index.md under "## Workflows": - [X](workflows/x.md) — how to do X
+  placed index.md at the end of the file: - [Y](overview.md)
+  placed log.md after the log marker: - 2026-12-26 — create x (workflow): new
+  placed log.md at the end of the file: - 2026-12-26 — create x (workflow): new
+```
+
+A setext heading is shown as its text without the underline
+(`under "Workflows"`). The library returns the same list as
+`PromoteResult.placements` (`path`, `where`: `under`, `after-log-marker`
+or `end-of-file`, `heading`, `first_line`, `line_count`) for the dry run
+and the real run; the real run prints nothing new, and the MCP `promote`
+result does not include it (`docs/mcp-adapter.md`).
+
 ### `page_id` assignment
 
 `propose --from` and multi-page `ingest` give every `create` whose content
@@ -148,7 +192,9 @@ seconds (default 30); on expiry promote exits 10 with reason
    and in `PromoteResult` (compatibility mode with incomplete conflict
    protection: a stale draft can overwrite a newer page). `append-index` and
    `append-log` lines land on the staged copy of the current content, which
-   was taken under the same lock. A mismatch exits 9 naming each page, and
+   was taken under the same lock; those to the root `index.md` and `log.md`
+   are placed by its markers after the other edits (see "Where appended
+   lines land"). A mismatch exits 9 naming each page, and
    nothing is written.
    `--dry-run` takes the lock, stages, checks these preconditions against
    the live wiki, releases the lock, then validates the staged snapshot. It

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 import random
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -284,6 +285,54 @@ class TestCallers(unittest.TestCase):
         self.assertEqual(result.exit_code, 1)
         self.assertEqual(result.lint.violations, (f"{where}: unknown wiki-studio marker '{TYPO}'",))
         self.assertEqual(sorted(self.paths.proposals_dir.iterdir()), [])
+
+
+REPO_ROOT = PACKAGE_ROOT.parents[1]
+# A whole wiki-studio comment as a page shows it: in a code span, a fenced block or prose, on one line.
+_SHOWN_MARKER_RE = re.compile(r"<!--\s*wiki-studio\s*:[^`\n]*?-->", re.IGNORECASE)
+# The pages that show the markers (US3); each must show at least one.
+_MARKER_PAGES = (
+    "src/wiki_studio/schema/page-types.md",
+    "src/wiki_studio/schema/WIKI_MAINTAINER.md",
+    "docs/patch-set-format.md",
+    "docs/adr/0006-index-and-log-placement.md",
+    "CHANGELOG.md",
+)
+# A page may show the index form as a template; each type with a directory (FR-001) stands in for it.
+_TYPE_PLACEHOLDER = "<type>"
+_DIRECTORY_TYPES = ("concept", "workflow", "incident", "decision", "playbook", "glossary", "open-question")
+
+
+def _shown_pages() -> list[Path]:
+    pages = [REPO_ROOT / "README.md", REPO_ROOT / "CHANGELOG.md"]
+    pages += sorted((PACKAGE_ROOT / "schema").glob("*.md"))
+    pages += sorted((REPO_ROOT / "docs").rglob("*.md"))
+    return pages
+
+
+class TestShownMarkers(unittest.TestCase):
+    """US3's checkpoint: every marker the docs show is one ``lint`` accepts where it belongs."""
+
+    def test_every_shown_marker_passes_marker_problems(self) -> None:
+        shown = {
+            page.relative_to(REPO_ROOT).as_posix(): _SHOWN_MARKER_RE.findall(page.read_text(encoding="utf-8"))
+            for page in _shown_pages()
+        }
+        for page in _MARKER_PAGES:
+            with self.subTest(page=page):
+                self.assertTrue(shown[page], f"{page} shows no marker")
+        for page, found in shown.items():
+            markers = [
+                shown_marker.replace(_TYPE_PLACEHOLDER, page_type)
+                for shown_marker in found
+                for page_type in (_DIRECTORY_TYPES if _TYPE_PLACEHOLDER in shown_marker else (_TYPE_PLACEHOLDER,))
+            ]
+            for marker in markers:
+                with self.subTest(page=page, marker=marker):
+                    if "index section" in marker:
+                        self.assertEqual(_index_problems(f"{FRONTMATTER}\n## Section\n{marker}\n"), [])
+                    else:
+                        self.assertEqual(_log_problems(f"{FRONTMATTER}\n# Log\n\n{marker}\n"), [])
 
 
 class TestImports(unittest.TestCase):

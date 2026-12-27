@@ -159,6 +159,11 @@ Details:
   - The escape hatches (`allow_out_of_repo`, `allow_unguarded_updates`) are
     never used.
   - A stale `update` is an exit-9 error result, with the wiki unchanged.
+  - The result does not show where appended `index.md` and `log.md` lines
+    go (`PromoteResult.placements`, ADR 0006): its keys are as listed
+    above. The lines are placed by the wiki's markers all the same; an
+    agent that needs to see where runs the CLI's `promote --dry-run`
+    (`docs/patch-set-format.md`, "Where appended lines land").
 - **`lint`**: runs without a backend, so the contradiction check is skipped
   and no model is reached. `passed` follows `lint`'s exit rule.
 - **`info`**: `discovery.default_ranker` and `default_ranker_source` report

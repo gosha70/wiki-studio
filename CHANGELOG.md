@@ -30,6 +30,34 @@ uses [Semantic Versioning](https://semver.org/).
   `api.propose_guidance` and `propose --harness-edit` read both versions.
   No new exit code, page type, frontmatter key, CLI flag or MCP tool, and
   the `index.md` and `log.md` lines are version 1's.
+- Appended `index.md` and `log.md` lines go where the wiki says (issue 210,
+  `docs/adr/0006-index-and-log-placement.md`). `promote` used to add every
+  `append-index` and `append-log` line at the end of the file, so a curator
+  moved them by hand. A wiki now declares its layout with optional marker
+  lines in its root `index.md` and `log.md`:
+  - `<!-- wiki-studio: index section for workflow -->` under a heading of
+    `index.md` (one per page type that has a directory). An index entry,
+    wrapped lines included, goes after the last non-blank line of the
+    section its first link's type names; the section ends at the next
+    heading of any level. An entry for a type with no marker goes to the end, as before.
+  - `<!-- wiki-studio: log newest first -->` in `log.md`. A promote's log
+    lines go in as one block directly after it, in edit order.
+  - Structural lint (`lint`, `promote` on the staged copy, `nightly`)
+    refuses a mistyped or near-miss marker, a second marker for one type or
+    a second log marker, an index marker with no heading above it, and a
+    marker in any other `index.md` or `log.md`. A marker quoted in a code
+    span or in fenced code is ignored.
+  - `promote --dry-run` prints one `placed <file> <where>: <first line>`
+    line per index entry and log block, and `PromoteResult.placements`
+    (`api.Placement`) holds the same for the dry run and the real run. The
+    MCP `promote` result is unchanged.
+  - `info` lists the `append-placement` capability.
+
+  A wiki with no markers promotes to the same bytes as before. The
+  patch-set format stays version 1, no writer changes, and `init` writes no
+  markers. The packaged `page-types.md`, `lint-rules.md` and
+  `WIKI_MAINTAINER.md` (steps 7 and 8) describe the markers, and
+  `docs/patch-set-format.md` says where appended lines land.
 
 ### Changed
 
@@ -126,6 +154,18 @@ uses [Semantic Versioning](https://semver.org/).
   record version the package reads (it was 1). A host that checks it for
   equality with 1 before sending a version 1 record should accept any
   value of at least 1.
+- **Wikis that add the layout markers:** wiki-studio 0.11.0 and older
+  ignore them. They append at the end of the file, and their lint passes,
+  since a marker is an HTML comment. A host can check `info`'s
+  `append-placement` capability before it promotes into a marked wiki.
+- **Wikis with schema overrides** (such as code-copilot-team's): the
+  packaged `page-types.md`, `lint-rules.md` and `WIKI_MAINTAINER.md`
+  changed. Sync your copies to describe the markers; until then they do
+  not mention them.
+- **`find` may order results with equal scores differently.** Ties are
+  broken by a page's position in `index.md`, so an entry placed in its
+  section rather than at the end can move a new page ahead of others with
+  the same score. No score changes.
 
 ## [0.11.0] — 2026-12-23
 

@@ -91,6 +91,39 @@ Every page (except `index` and `log`) must be reachable from
 `index.md` via a chain of wiki-page links. The linter does a BFS
 from `index.md` and reports any wiki page not reached.
 
+### 7. Layout markers in `index.md` and `log.md`
+
+The optional markers of the root `index.md` and `log.md`
+([`page-types.md`](page-types.md), the `index` and `log` types; ADR
+0006) are checked in every file named `index.md` or `log.md`; other
+pages are not checked for markers. A *wiki-studio comment* is `<!--`,
+optional whitespace, `wiki-studio` in any letter case, optional
+whitespace and `:`. The linter refuses, naming the file and the line:
+
+- a line that holds a wiki-studio comment and is not exactly a marker
+  valid for that file: a mistyped marker (`index secton`), a near miss
+  (`<!--wiki-studio:` without the space, `Wiki-Studio`), an index
+  marker in `log.md` or the log marker in `index.md`, and an unknown
+  or root type (`index`, `overview`):
+  `index.md:<line>: unknown wiki-studio marker '<text>'`;
+- a valid marker in an `index.md` or `log.md` other than the root ones
+  (`glossary/index.md`, `<dir>/log.md`):
+  `<path>:<line>: wiki-studio marker outside the root index.md and log.md`;
+- an index marker with no heading above it:
+  `index.md:<line>: index marker for '<type>' has no heading above it`;
+- two index markers for one type, and more than one log marker:
+  `index.md:<line>: second index marker for '<type>' (first at line <n>)`,
+  `log.md:<line>: second log marker (first at line <n>)`.
+
+A line inside fenced code is never read. Code spans are found within
+each line on its own, and a line that starts with `<!--` (after
+leading spaces) is never inside one, so a log entry that quotes a
+marker in backticks passes, and a stray backtick on another line
+cannot hide a mistyped marker. A wiki with no wiki-studio comment
+lints as before. Like every structural rule, these refusals also stop
+`promote` (its dry run and its real run, on the staged copy; exit 9)
+and `nightly` (exit 1, nothing drafted).
+
 ## What `lint --prose` checks (advisory)
 
 `wiki-studio lint --prose` reads the prose of every wiki page except
