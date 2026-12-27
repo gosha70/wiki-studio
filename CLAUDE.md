@@ -48,6 +48,7 @@ src/wiki_studio/discovery.py    rankers (index-first, fts5), eligibility, the by
 src/wiki_studio/search_index.py the FTS5 index in memory and the on-disk search cache beside the lock (its only writer)
 src/wiki_studio/mcp_adapter/    wiki-studio-mcp: the optional MCP server (the only place `mcp` is imported, behind the extra)
 src/wiki_studio/lint.py         structural linter (frontmatter, page_type, slug, placement, links, reachability)
+src/wiki_studio/markers.py      the layout markers of the root index.md and log.md (ADR 0006): reading them and lint's refusals; pure, never imports lint
 src/wiki_studio/health_lint.py  knowledge-health checks (contradictions, stale claims, weak orphans, cross-links)
 src/wiki_studio/audit*.py       ingest log, audit tree validation, audit flush (git)
 src/wiki_studio/prompt.py, proposal.py, wiki_state.py, yaml_lite.py, errors.py

@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
 from . import yaml_lite
 from .errors import ContractViolationError
@@ -142,8 +143,28 @@ def _ends_paragraph(rest: str, indent: int, items: list[int]) -> bool:
     return not (items and indent - outer >= _CODE_INDENT)
 
 
+class Heading(NamedTuple):
+    """One heading: its lines ``start`` to ``end`` (0-based, end excluded, underline included) and its text.
+
+    The text is an ATX heading's line as written, or a setext heading's text
+    lines joined by a space, without the underline.
+    """
+
+    start: int
+    end: int
+    text: str
+
+
 def _without_fences(body: str) -> str:
-    """The body with fenced code blocks blanked out (line count kept), as CommonMark reads them.
+    """The body with fenced code blocks blanked out (line count kept), as :func:`_scan_blocks` reads them."""
+    out = body.splitlines()
+    for start, end in _scan_blocks(body)[0]:
+        out[start:end] = [""] * (end - start)
+    return "\n".join(out)
+
+
+def _scan_blocks(body: str, *, comments: bool = False) -> tuple[list[tuple[int, int]], list[Heading]]:
+    """The line ranges of the body's fenced code blocks, and its headings outside them, as CommonMark reads them.
 
     A fence opens when its indent, less the content column of the list item
     it sits in, is at most three columns, so a fence under list item 10 is
@@ -155,12 +176,16 @@ def _without_fences(body: str) -> str:
     lines included) and headings are followed as markdown-it reads them, so
     the list items stay open where it keeps them open; the rest of a marker
     line is read as the item's first line, so a fence, heading or nested
-    item can start there (issue 218). Not read: blockquotes and HTML blocks.
+    item can start there (issue 218). Not read: blockquotes and HTML blocks,
+    except that with ``comments`` a one-line HTML comment ends a paragraph
+    and is not paragraph text (issue 210).
     """
     lines = body.splitlines()
-    out = list(lines)
+    fences: list[tuple[int, int]] = []
+    headings: list[Heading] = []
     items: list[int] = []  # content columns of the open list items, innermost last
     in_paragraph = False
+    paragraph_start = 0
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -170,13 +195,16 @@ def _without_fences(body: str) -> str:
             continue
         indent, start = _indent(line)
         rest = line[start:]
+        comment = comments and rest.startswith("<!--") and "-->" in rest
         if in_paragraph:
             depth = indent - (items[-1] if items else 0)
             if _SETEXT_UNDERLINE_RE.match(rest) and 0 <= depth < _CODE_INDENT:
                 in_paragraph = False  # the paragraph becomes a setext heading
+                text = " ".join(part.strip() for part in lines[paragraph_start:i])
+                headings.append(Heading(paragraph_start, i + 1, text))
                 i += 1
                 continue
-            if not _ends_paragraph(rest, indent, items):
+            if not (comment and depth < _CODE_INDENT) and not _ends_paragraph(rest, indent, items):
                 i += 1  # paragraph text, lazy continuation lines included: the items stay open
                 continue
             in_paragraph = False
@@ -199,7 +227,7 @@ def _without_fences(body: str) -> str:
                 if inner - base < _CODE_INDENT and closes_fence(lines[j][inner_start:], fence):
                     close = j + 1
                     break
-            out[i:close] = [""] * (close - i)
+            fences.append((i, close))
             i = close
             continue
         item = _list_item(rest, indent)
@@ -210,10 +238,13 @@ def _without_fences(body: str) -> str:
             if first is not None:
                 lines[i] = " " * column + first  # read the rest of the marker line as the item's first line
                 continue
-        else:
-            in_paragraph = not (_THEMATIC_BREAK_RE.match(rest) or _ATX_HEADING_START_RE.match(rest))
+        elif _ATX_HEADING_START_RE.match(rest):
+            headings.append(Heading(i, i + 1, rest.strip()))
+        elif not (comment or _THEMATIC_BREAK_RE.match(rest)):
+            in_paragraph = True
+            paragraph_start = i
         i += 1
-    return "\n".join(out)
+    return fences, headings
 
 
 def _normalize_identifier(raw: str) -> str:

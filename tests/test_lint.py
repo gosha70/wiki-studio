@@ -263,6 +263,74 @@ class TestLinksAndReachability(_WikiCase):
         self.assertFalse(any("orphan" in v for v in violations))
 
 
+class TestLayoutMarkers(_WikiCase):
+    """ADR 0006: a bad layout marker in any ``index.md`` or ``log.md`` is a violation (issue 210, FR-003)."""
+
+    CONCEPT = "<!-- wiki-studio: index section for concept -->"
+    LOG = "<!-- wiki-studio: log newest first -->"
+
+    def setUp(self) -> None:
+        super().setUp()
+        _clean_wiki(self.wiki)
+
+    def append(self, rel: str, *lines: str) -> int:
+        """Append ``lines`` to a page and return the line number of the last one."""
+        page = self.wiki / rel
+        text = page.read_text(encoding="utf-8") + "".join(f"{line}\n" for line in lines)
+        page.write_text(text, encoding="utf-8")
+        return len(text.splitlines())
+
+    def test_valid_markers_pass(self) -> None:
+        self.append("index.md", self.CONCEPT)
+        self.append("log.md", self.LOG)
+        self.assertEqual(lint_wiki(self.wiki), [])
+
+    def test_quoted_and_fenced_markers_pass(self) -> None:
+        self.append("log.md", f"- added `{self.LOG}` and `<!-- wiki-studio: typo -->`", "", "```", self.CONCEPT, "```")
+        self.assertEqual(lint_wiki(self.wiki), [])
+
+    def test_a_mistyped_marker(self) -> None:
+        for marker in ("<!-- wiki-studio: index secton for concept -->", "<!--wiki-studio: x -->", "<!-- Wiki-Studio:"):
+            with self.subTest(marker):
+                _clean_wiki(self.wiki)
+                line = self.append("index.md", marker)
+                self.assertEqual(lint_wiki(self.wiki), [f"index.md:{line}: unknown wiki-studio marker '{marker}'"])
+
+    def test_a_mistyped_marker_inside_a_span_opened_on_the_line_before(self) -> None:
+        text = "and <!-- wiki-studio: index secton for concept --> closed` there."
+        line = self.append("index.md", "", "A span `opened here", text)
+        self.assertEqual(lint_wiki(self.wiki), [f"index.md:{line}: unknown wiki-studio marker '{text}'"])
+
+    def test_repeated_markers(self) -> None:
+        last = self.append("index.md", self.CONCEPT, "", self.CONCEPT)
+        last_log = self.append("log.md", self.LOG, self.LOG)
+        self.assertEqual(
+            lint_wiki(self.wiki),
+            [
+                f"index.md:{last}: second index marker for 'concept' (first at line {last - 2})",
+                f"log.md:{last_log}: second log marker (first at line {last_log - 1})",
+            ],
+        )
+
+    def test_a_marker_before_any_heading(self) -> None:
+        index = self.wiki / "index.md"
+        text = index.read_text(encoding="utf-8").replace("\n# T\n", f"\n{self.CONCEPT}\n\n# T\n")
+        index.write_text(text, encoding="utf-8")
+        line = text.splitlines().index(self.CONCEPT) + 1
+        self.assertEqual(lint_wiki(self.wiki), [f"index.md:{line}: index marker for 'concept' has no heading above it"])
+
+    def test_a_marker_in_a_directory_index_and_in_another_page(self) -> None:
+        _page(self.wiki, "glossary/index.md", page_type="glossary", slug="glossary")
+        self.append("index.md", "- [Glossary](glossary/index.md)")
+        self.append("concepts/alpha.md", self.CONCEPT)  # not an index or a log: not checked
+        self.assertEqual(lint_wiki(self.wiki), [])
+        line = self.append("glossary/index.md", self.CONCEPT)
+        self.assertEqual(
+            lint_wiki(self.wiki),
+            [f"glossary/index.md:{line}: wiki-studio marker outside the root index.md and log.md"],
+        )
+
+
 class TestLiveWikiDir(_WikiCase):
     """``live_wiki_dir``: escape links resolve at the live wiki; intra-wiki links stay authoritative in the copy."""
 

@@ -22,6 +22,9 @@ Checks (per ``schema/lint-rules.md``):
 6. Every page except ``index.md`` and ``log.md`` is reachable from ``index.md``
    over wiki-page links.
 
+The layout markers of ``index.md`` and ``log.md`` (ADR 0006) are checked too:
+:mod:`wiki_studio.markers` reports a malformed, misplaced or repeated one.
+
 A symlink inside the wiki (file or directory) is a violation: pages are
 regular files, and ``promote`` refuses to stage a symlink. Pages under
 ``schema/``, ``scripts/`` and ``.audit/`` are not wiki content and are
@@ -40,6 +43,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .markers import INDEX_NAME, LOG_NAME, marker_problems
 from .paths import CONTAIN_ABSOLUTE, CONTAIN_SYMLINK, ContainmentError, contain, default_root, is_absolute_path
 from .schema import (
     PAGE_ID_KEY,
@@ -57,8 +61,6 @@ if TYPE_CHECKING:
 EXCLUDED_DIRS: frozenset[str] = frozenset({"schema", "scripts", ".audit"})
 
 MAX_FRONTMATTER_CLOSE_LINE = 50
-INDEX_NAME = "index.md"
-LOG_NAME = "log.md"
 PAGE_SUFFIX = ".md"
 
 # Link targets that are not filesystem paths (the link rule, FR-013).
@@ -404,6 +406,12 @@ def lint_wiki(
             problem = _link_violation(rel, target, wiki_dir=wiki_dir, live_wiki_dir=live, boundaries=boundaries)
             if problem is not None:
                 violations.append(problem)
+
+    # ── Layout markers (ADR 0006): well formed, in the root index and log only ──
+    for page in pages:
+        rel = page.relative_to(wiki_dir).as_posix()
+        if page.name in (INDEX_NAME, LOG_NAME) and rel not in not_utf8:
+            violations += marker_problems(rel, _read(page), root_file=rel in (INDEX_NAME, LOG_NAME))
 
     # ── Orphan check: BFS from index.md over wiki-page links that stay inside the wiki ──
     index = wiki_dir / INDEX_NAME
